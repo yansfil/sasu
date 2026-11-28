@@ -173,8 +173,27 @@ function baseFreshness(repoRoot, baseBranch) {
   if (!Number.isInteger(behindBy) || !Number.isInteger(aheadBy)) throw new Error(`Cannot compare the current delivery base ${baseRef}`);
   return {
     base, baseRef, fetched: origin, behindBy, aheadBy, fresh: behindBy === 0,
-    note: behindBy === 0 ? `Branch includes the current delivery base ${baseRef}.` : `Branch is ${behindBy} commit(s) behind ${baseRef}; rebase and rerun verification before delivery.`,
+    note: behindBy === 0 ? `Branch includes the current delivery base ${baseRef}.` : `Branch is ${behindBy} commit(s) behind ${baseRef}; merge ${baseRef} into the branch and rerun verification before delivery, unless the base is protected by a merge queue.`,
   };
+}
+
+// A merge queue tests every pull request on top of the base as it is when its turn comes,
+// so a branch behind the base needs no update before it ships. GitHub names the queue as a
+// rule of type merge_queue in the base branch's active rules; asking GitHub keeps this free
+// of any repository's name. `{owner}` and `{repo}` are filled by gh from the checkout's remote.
+// A failed answer throws with its reason: the caller keeps the stale-base refusal rather than
+// assuming either way.
+function baseHasMergeQueue(repoRoot, baseBranch) {
+  const endpoint = `repos/{owner}/{repo}/rules/branches/${encodeURIComponent(baseBranch)}`;
+  const result = run("gh", ["api", endpoint], { cwd: repoRoot, allowFailure: true });
+  if (result.status !== 0) {
+    const reason = (result.stderr || result.stdout || (result.error && result.error.message) || "").trim() || `exit code ${result.status}`;
+    throw new Error(`gh api ${endpoint} failed: ${reason}`);
+  }
+  let rules;
+  try { rules = JSON.parse(result.stdout); } catch { throw new Error(`gh api ${endpoint} did not return JSON`); }
+  if (!Array.isArray(rules)) throw new Error(`gh api ${endpoint} did not return a list of rules`);
+  return rules.some(rule => rule && rule.type === "merge_queue");
 }
 
 function gitStatusPaths(repoRoot) {
@@ -1284,15 +1303,27 @@ function cmdShip(options) {
   const base = baseFreshness(context.repoRoot, config.baseBranch);
   delete context.verifiedDelivery;
   assertCurrentVerification(context);
+  let mergeQueue = null;
   if (base.fresh === false) {
-    if (!options["allow-stale-base"]) {
-      throw new Error([
-        `Branch is ${base.behindBy} commit(s) behind origin/${base.base}. Opening the PR now will likely produce a DIRTY merge state and a wasted CI round.`,
-        `Rebase first: git rebase origin/${base.base} (origin/${base.base} is already fetched), resolve conflicts, rerun the relevant verification, then rerun ship.`,
-        "Or pass --allow-stale-base --reason \"<why shipping without rebase is intended>\".",
-      ].join("\n"));
+    let queueProblem = null;
+    try {
+      if (baseHasMergeQueue(context.repoRoot, base.base)) mergeQueue = { base: base.base, behindBy: base.behindBy };
+    } catch (error) {
+      queueProblem = error.message;
     }
-    overrides.push({ kind: "stale-base", behindBy: base.behindBy, base: base.base, reason: requireReason(options, "allow-stale-base") });
+    if (!mergeQueue) {
+      if (!options["allow-stale-base"]) {
+        throw new Error([
+          `Branch is ${base.behindBy} commit(s) behind origin/${base.base}. Opening the PR now will likely produce a DIRTY merge state and a wasted CI round.`,
+          `Merge it in first: git merge origin/${base.base} (origin/${base.base} is already fetched), resolve conflicts, rerun the relevant verification, then rerun ship.`,
+          queueProblem
+            ? `Could not tell whether origin/${base.base} is protected by a merge queue, which would make this unnecessary: ${queueProblem}`
+            : `origin/${base.base} has no merge queue, so the branch has to carry the base before it ships.`,
+          "Or pass --allow-stale-base --reason \"<why shipping without merging the base is intended>\".",
+        ].join("\n"));
+      }
+      overrides.push({ kind: "stale-base", behindBy: base.behindBy, base: base.base, reason: requireReason(options, "allow-stale-base") });
+    }
   }
 
   const rulesGate = runRulesGate(context, options, overrides);
@@ -1313,6 +1344,7 @@ function cmdShip(options) {
     pr,
     bodyPath: toRepoRelative(bodyPath, context.repoRoot),
     overrides,
+    mergeQueue,
     rules: rulesGate,
     ci,
   };
@@ -1326,6 +1358,7 @@ function cmdShip(options) {
     prUpdated: Boolean(pr.updated),
     ciVerdict: ci ? ci.verdict : "not-watched",
     overrides,
+    mergeQueue,
     rules: rulesGate,
   });
   process.stdout.write(JSON.stringify(result, null, 2) + "\n");
@@ -1455,7 +1488,7 @@ function cmdMerge(options) {
     throw new Error(`Could not prove freshness against origin/${base.base}; merge fails closed until the base comparison succeeds.`);
   }
   if (base.fresh === false && !config.premergeCheck) {
-    throw new Error(`Branch is ${base.behindBy} commit(s) behind origin/${base.base}; rebase, refresh deterministic verification, and re-ship before merge, or configure delivery.premergeCheck.`);
+    throw new Error(`Branch is ${base.behindBy} commit(s) behind origin/${base.base}; merge origin/${base.base} into the branch, refresh deterministic verification, and re-ship before merge, or configure delivery.premergeCheck.`);
   }
   if (currentBranch(context.repoRoot) !== config.branch) {
     throw new Error(`Current branch '${currentBranch(context.repoRoot)}' does not match delivery branch '${config.branch}'.`);

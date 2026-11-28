@@ -252,7 +252,7 @@ process.stderr.write("HTTP 404: Not Found"); process.exit(1);
   return { bin, store };
 }
 
-function ciFixture(t, responses, { ci = {}, merge = false, behind = false, premergeExit = null } = {}) {
+function ciFixture(t, responses, { ci = {}, merge = false, behind = false, premergeExit = null, rules = "error" } = {}) {
   const current = fixture();
   t.after(() => fs.rmSync(current.root, { recursive: true, force: true }));
   const store = path.join(current.root, "agents", "fake-gh");
@@ -292,6 +292,8 @@ if (args[0] === "pr" && args[1] === "checks") {
   process.exit(response.status);
 }
 if (args[0] === "pr" && args[1] === "view") {
+  // ship asks for the branch's pull request URL first; before it opens one there is none.
+  if (args[args.indexOf("--json") + 1] === "url") { process.stderr.write("no pull requests found for branch"); process.exit(1); }
   const pr = ${JSON.stringify(pr)};
   if (fs.existsSync(path.join(store, "merged"))) {
     pr.state = "MERGED";
@@ -302,6 +304,17 @@ if (args[0] === "pr" && args[1] === "view") {
 }
 if (args[0] === "pr" && args[1] === "merge") {
   fs.writeFileSync(path.join(store, "merged"), "yes");
+  process.exit(0);
+}
+// The base branch's active rules, as GitHub answers them: a list, or an error.
+if (args[0] === "api" && /^repos\\/\\{owner\\}\\/\\{repo\\}\\/rules\\/branches\\/main$/.test(args[1])) {
+  const rules = ${JSON.stringify(rules)};
+  if (rules === "error") { process.stderr.write("HTTP 403: Resource not accessible by integration"); process.exit(1); }
+  process.stdout.write(JSON.stringify(rules));
+  process.exit(0);
+}
+if (args[0] === "pr" && args[1] === "create") {
+  process.stdout.write("https://github.com/example/product/pull/21\\n");
   process.exit(0);
 }
 process.stderr.write("Unexpected fake gh command");
@@ -333,6 +346,59 @@ const noChecks = { status: 1, stderr: "no checks reported on the 'prd/fixture' b
 const pendingChecks = { status: 8, stdout: JSON.stringify([{ name: "test", bucket: "pending", state: "IN_PROGRESS" }]) };
 const passedChecks = { status: 0, stdout: JSON.stringify([{ name: "test", bucket: "pass", state: "SUCCESS" }]) };
 const failedChecks = { status: 1, stdout: JSON.stringify([{ name: "test", bucket: "fail", state: "FAILURE" }]) };
+
+// ship on a branch that is behind its base, with the base branch's rules answered as told.
+function shipBehind(t, rules, extra = []) {
+  const current = ciFixture(t, [passedChecks], { merge: true, behind: true, rules });
+  write(path.join(current.root, "agents", "runs", "fixture", "delivery", "pr-body.md"), "## Summary\n\n- done\n\n<details><summary>Verification record</summary>\n\n- Verification report: x\n\n</details>\n");
+  const result = run(process.execPath, [shipScript, "ship", "--state", current.statePath, "--no-watch", "--no-gpg-sign", ...extra], { cwd: current.root, env: current.env, allowFailure: true });
+  return { current, result };
+}
+
+test("ship does not refuse a branch behind a base protected by a merge queue, and records it", t => {
+  const { current, result } = shipBehind(t, [{ type: "pull_request" }, { type: "merge_queue", parameters: {} }]);
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.deepEqual(output.mergeQueue, { base: "main", behindBy: 1 });
+  assert.deepEqual(output.overrides, []);
+  assert.ok(current.calls().some(args => args[1] === "create"), "the pull request is opened");
+  const log = fs.readFileSync(path.join(current.root, "agents", "runs", "fixture", "delivery", "ship-log.jsonl"), "utf8");
+  assert.match(log, /"mergeQueue":\{"base":"main","behindBy":1\}/);
+});
+
+test("ship refuses a branch behind a base with no merge queue, and says to merge the base in", t => {
+  const { current, result } = shipBehind(t, [{ type: "pull_request" }]);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /1 commit\(s\) behind origin\/main/);
+  assert.match(result.stderr, /git merge origin\/main/);
+  assert.doesNotMatch(result.stderr, /rebase/i);
+  assert.match(result.stderr, /has no merge queue/);
+  assert.ok(current.calls().every(args => args[1] !== "create"));
+});
+
+test("ship refuses a behind branch with GitHub's reason when it cannot read the base branch's rules", t => {
+  const { current, result } = shipBehind(t, "error");
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /1 commit\(s\) behind origin\/main/);
+  assert.match(result.stderr, /Could not tell whether origin\/main is protected by a merge queue.*HTTP 403: Resource not accessible by integration/);
+  assert.ok(current.calls().every(args => args[1] !== "create"));
+});
+
+test("ship takes --allow-stale-base with a reason on a base without a merge queue", t => {
+  const { result } = shipBehind(t, [], ["--allow-stale-base", "--reason", "the base change is unrelated"]);
+  assert.equal(result.status, 0, result.stderr);
+  const output = JSON.parse(result.stdout);
+  assert.equal(output.mergeQueue, null);
+  assert.deepEqual(output.overrides.map(item => item.kind), ["stale-base"]);
+});
+
+test("ship asks GitHub for the base's rules only when the branch is behind", t => {
+  const current = ciFixture(t, [passedChecks], { merge: true });
+  write(path.join(current.root, "agents", "runs", "fixture", "delivery", "pr-body.md"), "## Summary\n\n- done\n\n<details><summary>Verification record</summary>\n\n- Verification report: x\n\n</details>\n");
+  const result = run(process.execPath, [shipScript, "ship", "--state", current.statePath, "--no-watch", "--no-gpg-sign"], { cwd: current.root, env: current.env, allowFailure: true });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(current.calls().every(args => args[0] !== "api"));
+});
 
 function watchCi(current, extra = []) {
   return run(process.execPath, [shipScript, "watch-ci", "--state", current.statePath, "--pr", "21", ...extra], {

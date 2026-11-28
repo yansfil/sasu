@@ -57,7 +57,7 @@ The script blocks when:
 - the state or verification-report schema is retired or malformed;
 - deterministic verification is not PASS or is stale for the current source, PRD, suite, or evidence;
 - the report HEAD differs from the current Git HEAD or Git-visible changes remain uncommitted;
-- the branch is behind the configured base without an explicit approved exception (`merge` instead runs `delivery.premergeCheck` when the repository names one, below);
+- the branch is behind the configured base without an explicit approved exception, unless GitHub reports a merge queue among the base branch's rules (the queue tests every pull request on top of the base, so `ship` proceeds and records `mergeQueue`; if GitHub cannot be asked, `ship` refuses and says why; the advice is to merge the base into the branch, never to rebase) (`merge` instead runs `delivery.premergeCheck` when the repository names one, below);
 - the verified commit includes paths outside the delivery allowlist;
 - the PR body still contains placeholders, template comments, or agent attribution, or lacks the folded verification record;
 - required learned-rule checks fail;
