@@ -238,7 +238,7 @@ export function runDoctor(projectRoot: string, options: DoctorOptions = {}): { o
       `sasu contract version: ${contractVersion()}`,
       buildIdentityLine(build),
       ...(hide.installed ? [`Hide version: ${hide.installed.version}; build commit: ${hide.installed.commit}; contract: ${hide.installed.contract}`] : ["Hide version and build commit: unavailable"]),
-      `required Hide contract format: ${hide.required.format}; commands: ${hide.required.commands.map((entry) => entry.command).join(", ")}`,
+      `required Hide contract format: ${hide.required.formats.join(" or ")}; commands: ${hide.required.commands.map((entry) => entry.command).join(", ")}`,
       `Hide compatibility: ${hide.code}`,
       ...hide.issues,
       ...(!hide.compatible ? ["Install a Hide build that supports the declared command and answer contract, then rerun sasu doctor."] : []),
