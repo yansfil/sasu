@@ -1,0 +1,13 @@
+{
+  "caller": "outside",
+  "line": "hide agent list --json",
+  "status": 2,
+  "stderr": "agent_pane_required\n",
+  "stdout": {
+    "error": {
+      "code": "agent_pane_required",
+      "message": "Run the command inside a pane where the agent is running; an agent on Codex's shared daemon needs a session started with --no-daemon"
+    },
+    "ok": false
+  }
+}

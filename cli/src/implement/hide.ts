@@ -32,7 +32,8 @@ function call(argv: string[], env: NodeJS.ProcessEnv): unknown {
   try { wire = JSON.parse(run.stdout); } catch { /* Refuse an unsupported public response below. */ }
   if (!record(wire)) throw new HideCallFailed("hide did not answer with a JSON object; check the installed Hide CLI and retry", "invalid_response");
   if (wire.ok !== true || run.status !== 0) {
-    const code = textField(wire.reason) ? wire.reason : record(wire.error) && textField(wire.error.code) ? wire.error.code : "command_failed";
+    // Format 2 (Hide 1.3.0) refuses with `error.code`; Hide 1.2.x with a top-level `reason`.
+    const code = record(wire.error) && textField(wire.error.code) ? wire.error.code : textField(wire.reason) ? wire.reason : "command_failed";
     throw new HideCallFailed(`hide ${argv.slice(0, 2).join(" ")} refused (${code}); check Hide and retry from the current agent pane`, code);
   }
   if (!("value" in wire)) throw new HideCallFailed("hide returned no value; check the installed Hide CLI and retry", "invalid_response");
@@ -43,24 +44,27 @@ function call(argv: string[], env: NodeJS.ProcessEnv): unknown {
 export interface ParticipantView {
   id: string;
   name: string;
-  machine: string;
+  /** The device the agent runs on: Hide's `device_id` (format 2), else its 1.2.x name `machine`. */
+  deviceId: string;
   hostScope: string;
   pane: string;
   parent: string | null;
   project: string | null;
-  /** Hide's participant runtime; an asleep agent keeps its conversation but runs no process. */
-  runtime: "running" | "asleep" | "ended";
+  /** Hide's participant runtime; an asleep agent keeps its conversation but runs no process, and a closed one stays registered until Hide reopens it. */
+  runtime: "running" | "asleep" | "closed" | "ended";
   registered: boolean;
 }
 
 function participantView(value: unknown): ParticipantView {
-  if (!record(value) || !["id", "name", "machine", "hostScope", "pane"].every((key) => textField(value[key]))
+  // Read the new name first: a format 2 answer has no `machine`, a 1.2.x answer no `device_id`.
+  const deviceId = record(value) ? (textField(value["device_id"]) ? value["device_id"] : value["machine"]) : undefined;
+  if (!record(value) || !textField(deviceId) || !["id", "name", "hostScope", "pane"].every((key) => textField(value[key]))
     || !(value.parent === null || textField(value.parent)) || !(value.project === null || textField(value.project))
-    || !["running", "asleep", "ended"].includes(String(value.runtime)) || typeof value.registered !== "boolean") {
+    || !["running", "asleep", "closed", "ended"].includes(String(value.runtime)) || typeof value.registered !== "boolean") {
     throw new HideCallFailed("hide returned an unusable participant; inspect Hide registrations before retrying", "invalid_response");
   }
-  const { id, name, machine, hostScope, pane, parent, project, runtime, registered } = value;
-  return { id, name, machine, hostScope, pane, parent, project, runtime, registered } as ParticipantView;
+  const { id, name, hostScope, pane, parent, project, runtime, registered } = value;
+  return { id, name, deviceId, hostScope, pane, parent, project, runtime, registered } as ParticipantView;
 }
 
 export function listParticipants(env: NodeJS.ProcessEnv = process.env): ParticipantView[] {
@@ -109,7 +113,7 @@ export function assertObserverForRun(input: { implementorName?: string; projectR
   // Names and filesystem paths only identify a child within the caller's
   // attested device and host. Never resolve another device's path locally.
   const children = participants.filter((participant) => live(participant)
-    && participant.machine === caller.machine && participant.hostScope === caller.hostScope
+    && participant.deviceId === caller.deviceId && participant.hostScope === caller.hostScope
     && participant.name === input.implementorName && sameProject(participant, input.projectRoot));
   if (children.length > 1) throw new HideCallFailed("the run child is ambiguous in Hide; inspect registrations before retrying", "parent_identity_required");
   if (children.length === 1 && children[0]!.parent !== caller.id) throw new HideCallFailed("Hide names another parent for this run child; retry from its Observer pane", "observer_required");

@@ -1,0 +1,47 @@
+{
+  "caller": "cap-a",
+  "line": "hide agent list --json",
+  "status": 0,
+  "stderr": "",
+  "stdout": {
+    "ok": true,
+    "value": {
+      "items": [
+        {
+          "connection": "connected",
+          "hostScope": "<root>/hs/engine",
+          "id": "<agent-cap-a>",
+          "instance": "<pane-cap-a>",
+          "machine": "<id-1>",
+          "name": "cap-a",
+          "origin": null,
+          "pane": "<pane-cap-a>",
+          "parent": null,
+          "profile": null,
+          "project": null,
+          "registered": true,
+          "runtime": "running",
+          "session": "<session-cap-a>",
+          "watch": null
+        },
+        {
+          "connection": "disconnected",
+          "hostScope": "<root>/hs/engine",
+          "id": "<agent-cap-b>",
+          "instance": "<pane-cap-b>",
+          "machine": "<id-1>",
+          "name": "cap-b",
+          "origin": null,
+          "pane": "<pane-cap-b>",
+          "parent": null,
+          "profile": null,
+          "project": null,
+          "registered": false,
+          "runtime": "ended",
+          "session": "<session-cap-b>",
+          "watch": null
+        }
+      ]
+    }
+  }
+}

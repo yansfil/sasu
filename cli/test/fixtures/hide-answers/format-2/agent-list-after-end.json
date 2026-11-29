@@ -1,0 +1,30 @@
+{
+  "caller": "cap-a",
+  "line": "hide agent list --json",
+  "status": 0,
+  "stderr": "",
+  "stdout": {
+    "ok": true,
+    "value": {
+      "items": [
+        {
+          "connection": "connected",
+          "device_id": "<id-1>",
+          "hostScope": "<root>/hs/engine",
+          "id": "<agent-cap-a>",
+          "instance": "<pane-cap-a>",
+          "name": "cap-a",
+          "origin": null,
+          "pane": "<pane-cap-a>",
+          "parent": null,
+          "profile": null,
+          "project": null,
+          "registered": true,
+          "runtime": "running",
+          "session": "<session-cap-a>",
+          "watch": null
+        }
+      ]
+    }
+  }
+}
