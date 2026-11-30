@@ -49,6 +49,12 @@ test("caller roles work without a renderer and never query workspace info", (t) 
   assert.doesNotThrow(() => assertObserverForRun(role, headless));
   assert.throws(() => assertNotImplementor(gate, { ...headless, HERDR_PANE_ID: child.pane }), refusal("observer_required"));
 });
+test("a run child in a Hide pane without Herdr is refused gate roles", (t) => {
+  // Hide's own engine names a pane HIDE_PANE_ID and removes every HERDR_* variable.
+  const { env } = fixture(t);
+  const pane = { ...env, HERDR_ENV: undefined, HERDR_PANE_ID: undefined, HERDR_SOCKET_PATH: undefined, HIDE_PANE_ID: child.pane, HIDE_FAKE_CALLER_ID: child.id };
+  assert.throws(() => assertNotImplementor(gate, pane), refusal("observer_required"));
+});
 test("role checks consume the caller answer independently of display environment", (t) => {
   const { env } = fixture(t);
   assert.throws(() => assertNotImplementor(gate, { ...env, HIDE_FAKE_CALLER_ID: child.id }), refusal("observer_required"));

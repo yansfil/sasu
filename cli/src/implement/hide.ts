@@ -97,7 +97,9 @@ function rejectRunChild(caller: ParticipantView, names: string[], projectRoot: s
 
 /** Standalone gates work without Hide; a managed caller must have live context. */
 export function assertNotImplementor(runs: Array<{ implementorName?: string; projectRoot: string }>, env: NodeJS.ProcessEnv = process.env): void {
-  if (env["HERDR_ENV"] !== "1" && !env["HERDR_PANE_ID"]?.trim()) return;
+  // A pane names itself HIDE_PANE_ID under Hide's own engine, which removes
+  // every HERDR_* variable; a Herdr-era Hide set only the Herdr ones.
+  if (env["HERDR_ENV"] !== "1" && !env["HERDR_PANE_ID"]?.trim() && !env["HIDE_PANE_ID"]?.trim()) return;
   const caller = currentParticipant(env);
   for (const run of runs) {
     if (run.implementorName !== undefined) rejectRunChild(caller, [run.implementorName], run.projectRoot);
