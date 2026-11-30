@@ -236,6 +236,8 @@ int main(int argc,char **argv) {
     return pane;
   };
   return { root, home, runRoot, candidate, cleanup, startObserver, command, diagnose,
+    /** The native session the provider in `pane` reported to Hide. */
+    session: (pane) => sessions().get(pane),
     sasu: (pane, argv, options) => command(pane, process.execPath, [CLI, ...argv, "--json"], options),
     hide: (pane, argv) => command(pane, candidate.hide, argv),
   };

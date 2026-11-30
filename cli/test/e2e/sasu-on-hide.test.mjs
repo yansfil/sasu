@@ -68,25 +68,27 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   value(await fixture.hide(observer, ["request", "reply", block.id, "--intent", "native-answer", "--body", "Use the sealed behavior"]));
   assert.equal(value(await fixture.hide(child.pane, ["request", "show", block.id])).waiting_answer, false);
 
-  // An agent with no prompt hook takes a bundle of letters with the one `hide inbox ack <bundle>` that `hide inbox` prints.
-  const claim = async (id) => {
-    const answer = await inbox(observer);
-    assert.ok(inboxIds(answer).includes(id));
-    const words = answer.ack_command?.split(" ") ?? [];
-    assert.deepEqual(words.slice(0, 3), ["hide", "inbox", "ack"], JSON.stringify(answer.ack_command));
-    assert.equal(value(await fixture.hide(observer, words.slice(1))).acknowledged > 0, true);
+  // A Claude Code agent takes its letters through its prompt hook: Hide's hook pulls the pending
+  // bundle at the submitted prompt and confirms it once printed, as the Observer's own hook does.
+  const claim = async (id, body) => {
+    assert.ok(inboxIds(await inbox(observer)).includes(id));
+    const prompt = { session_id: fixture.session(observer), hook_event_name: "UserPromptSubmit", prompt: "Read the new letters", cwd: fixture.root };
+    const hook = await fixture.command(observer, fixture.candidate.hooks, ["hook", "--runtime", "claude-code", "--event", "UserPromptSubmit"], { input: JSON.stringify(prompt) });
+    assert.equal(hook.status, 0, hook.text);
+    assert.ok(hook.stdout.includes(body), hook.text);
+    assert.equal(inboxIds(await inbox(observer)).includes(id), false, "the prompt hook took the letter");
   };
   const advice = success(await fixture.sasu(observer, ["implement", "escalate", "--intent", "diagnose", "--reason", "Inspect the failed product flow"])).detail;
   const advisor = await spawned(observer, advice.argv);
   assert.equal(advisor.parent, parent.id); assert.ok(advisor.watch);
   const answer = value(await fixture.hide(advisor.pane, ["request", "send", parent.id, "--intent", "diagnosis-report", "--kind", "report", "--body", "Observed the boundary; retry the sealed suite"]));
-  await claim(answer.id);
+  await claim(answer.id, "Observed the boundary; retry the sealed suite");
   assert.equal(value(await fixture.hide(observer, ["agent", "show", advisor.id])).watch, null);
 
   const report = value(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-report", "--kind", "report", "--body", "Native flow checked"]));
   assert.ok(inboxIds(await inbox(observer)).includes(report.id));
   assert.ok(value(await fixture.hide(observer, ["agent", "show", child.id])).watch, "reading the inbox alone does not claim delivery");
-  await claim(report.id);
+  await claim(report.id, "Native flow checked");
   assert.equal(value(await fixture.hide(observer, ["agent", "show", child.id])).watch, null);
   assert.equal(state().escalations.length, 1);
   fs.writeFileSync(path.join(fixture.runRoot, "acceptance.json"), JSON.stringify({ schema: "sasu.native-hide.acceptance.v3", printOnlyDispatch: true, nativePrompt: true, sameIntentSameChild: true, nestedObserverLineage: true, childRolesRefused: true, directBlockReply: true, visibleAdvisor: true, claimedReportEndsWatch: true }) + "\n");
