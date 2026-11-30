@@ -1,22 +1,36 @@
-// Actual commands descend from native panes on a private server and HOME.
+// Actual commands descend from native panes of a private daemon and HOME.
 // Sasu prepares instructions; the Observer invokes Hide's public commands.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { PRD_PATH, STATE_PATH } from "../helpers/implement-fixture.mjs";
 import { nativeHideFixture } from "../helpers/native-hide.mjs";
 
+// Contract format 2: every answer is {"ok":true,"value":…} or {"ok":false,"error":{"code","message"}}.
 const success = (run) => { assert.equal(run.status, 0, run.text); assert.equal(run.json?.ok, true, run.text); return run.json; };
-const delivered = (run) => success(run).result;
+const value = (run) => success(run).value;
 const PACKET = "ROLE: Implementor.\nPIPELINE: implement\nSOURCE: approved native fixture\nRETURN CONTRACT: report the current status";
 
 test("native Hide owns lineage, retry convergence, watches and direct letters for the sealed run", async (t) => {
   const fixture = await nativeHideFixture(t), lead = await fixture.startObserver("lead");
+  // Hide registers a spawned agent with its parent and watch once the agent reports its native session;
+  // until then the same command with the same intent answers `native_identity_unavailable`.
+  const spawned = async (pane, argv) => {
+    const deadline = Date.now() + 60_000;
+    for (;;) {
+      const run = await fixture.hide(pane, argv);
+      if (run.json?.ok !== false || run.json.error?.code !== "native_identity_unavailable" || Date.now() > deadline) return value(run);
+      await delay(250);
+    }
+  };
+  const inbox = async (pane) => value(await fixture.hide(pane, ["inbox"]));
+  const inboxIds = (answer) => answer.letters.map((letter) => letter.id);
   const branch = spawnSync("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: fixture.root, encoding: "utf8" }).stdout.trim();
   const observerArgs = ["agent", "spawn", "--parent", "here", "--name", "observer", "--intent", "native-observer", "--kind", "claude", "--repo", fixture.root, "--branch", branch, "--path", fixture.root];
-  const parent = success(await fixture.hide(lead, observerArgs)).value;
+  const parent = await spawned(lead, observerArgs);
   assert.ok(parent.parent); assert.ok(parent.watch);
   const observer = parent.pane;
   success(await fixture.sasu(observer, ["implement", "start", "--prd", PRD_PATH, "--dirty-attribution", "run-owned"]));
@@ -24,8 +38,8 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   const state = () => JSON.parse(fs.readFileSync(path.join(fixture.root, STATE_PATH), "utf8"));
   assert.equal(state().schema, "sasu.implement.state.v14.current-git");
   for (const key of ["ownerSessionId", "supervision", "pendingDispatch", "dispatches"]) assert.equal(key in state(), false);
-  assert.equal(success(await fixture.hide(observer, ["agent", "list"])).value.items.some((item) => item.name === "impl"), false, "preparation never starts a process");
-  const child = success(await fixture.hide(observer, prepared.argv)).value;
+  assert.equal(value(await fixture.hide(observer, ["agent", "list"])).items.some((item) => item.name === "impl"), false, "preparation never starts a process");
+  const child = await spawned(observer, prepared.argv);
   assert.equal(child.parent, parent.id);
   assert.equal(child.watch.parent.pane_id, observer);
   assert.equal(child.watch.target.pane_id, child.pane);
@@ -37,9 +51,9 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   const repeated = success(await fixture.sasu(observer, ["implement", "dispatch"], { env: { CODEX_THREAD_ID: "after-compaction" } })).detail;
   assert.equal(repeated.reused, true);
   assert.deepEqual(repeated.argv, prepared.argv);
-  const sameChild = success(await fixture.hide(observer, repeated.argv)).value;
+  const sameChild = await spawned(observer, repeated.argv);
   assert.equal(sameChild.id, child.id); assert.equal(sameChild.pane, child.pane);
-  const keptParent = success(await fixture.hide(lead, ["agent", "show", parent.id])).value;
+  const keptParent = value(await fixture.hide(lead, ["agent", "show", parent.id]));
   assert.equal(keptParent.parent, parent.parent); assert.equal(keptParent.watch.id, parent.watch.id);
 
   for (const args of [["gate", "gap-audit", "--slug", "fixture", "--qa-log", "missing.md"], ["implement", "escalate", "--intent", "child-escape", "--reason", "blocked"]]) {
@@ -48,26 +62,32 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
     assert.match(refused.text, /run child in Hide/);
   }
 
-  const block = delivered(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-block", "--kind", "block", "--body", "Which approved behavior applies?"]));
-  const inbox = delivered(await fixture.hide(observer, ["inbox", "--hook", "--bell"]));
-  assert.ok(inbox.ids.includes(block.id));
-  delivered(await fixture.hide(observer, ["request", "reply", block.id, "--intent", "native-answer", "--body", "Use the sealed behavior"]));
-  assert.equal(delivered(await fixture.hide(child.pane, ["request", "show", block.id])).waiting_answer, false);
+  // The letters are typed in the spelling sasu's prompts and skills teach (`hide request …`), which Hide keeps.
+  const block = value(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-block", "--kind", "block", "--body", "Which approved behavior applies?"]));
+  assert.ok(inboxIds(await inbox(observer)).includes(block.id));
+  value(await fixture.hide(observer, ["request", "reply", block.id, "--intent", "native-answer", "--body", "Use the sealed behavior"]));
+  assert.equal(value(await fixture.hide(child.pane, ["request", "show", block.id])).waiting_answer, false);
 
+  // An agent with no prompt hook takes a bundle of letters with the one `hide inbox ack <bundle>` that `hide inbox` prints.
+  const claim = async (id) => {
+    const answer = await inbox(observer);
+    assert.ok(inboxIds(answer).includes(id));
+    const words = answer.ack_command?.split(" ") ?? [];
+    assert.deepEqual(words.slice(0, 3), ["hide", "inbox", "ack"], JSON.stringify(answer.ack_command));
+    assert.equal(value(await fixture.hide(observer, words.slice(1))).acknowledged > 0, true);
+  };
   const advice = success(await fixture.sasu(observer, ["implement", "escalate", "--intent", "diagnose", "--reason", "Inspect the failed product flow"])).detail;
-  const advisor = success(await fixture.hide(observer, advice.argv)).value;
+  const advisor = await spawned(observer, advice.argv);
   assert.equal(advisor.parent, parent.id); assert.ok(advisor.watch);
-  const answer = delivered(await fixture.hide(advisor.pane, ["request", "send", parent.id, "--intent", "diagnosis-report", "--kind", "report", "--body", "Observed the boundary; retry the sealed suite"]));
-  assert.ok(delivered(await fixture.hide(observer, ["inbox", "--hook", "--bell"])).ids.includes(answer.id));
-  delivered(await fixture.hide(observer, ["inbox", "--confirm", answer.id]));
-  assert.equal(success(await fixture.hide(observer, ["agent", "show", advisor.id])).value.watch, null);
+  const answer = value(await fixture.hide(advisor.pane, ["request", "send", parent.id, "--intent", "diagnosis-report", "--kind", "report", "--body", "Observed the boundary; retry the sealed suite"]));
+  await claim(answer.id);
+  assert.equal(value(await fixture.hide(observer, ["agent", "show", advisor.id])).watch, null);
 
-  const report = delivered(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-report", "--kind", "report", "--body", "Native flow checked"]));
-  delivered(await fixture.hide(observer, ["request", "ack", report.id]));
-  assert.ok(success(await fixture.hide(observer, ["agent", "show", child.id])).value.watch, "ack alone does not claim delivery");
-  assert.ok(delivered(await fixture.hide(observer, ["inbox", "--hook", "--bell"])).ids.includes(report.id));
-  delivered(await fixture.hide(observer, ["inbox", "--confirm", report.id]));
-  assert.equal(success(await fixture.hide(observer, ["agent", "show", child.id])).value.watch, null);
+  const report = value(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-report", "--kind", "report", "--body", "Native flow checked"]));
+  assert.ok(inboxIds(await inbox(observer)).includes(report.id));
+  assert.ok(value(await fixture.hide(observer, ["agent", "show", child.id])).watch, "reading the inbox alone does not claim delivery");
+  await claim(report.id);
+  assert.equal(value(await fixture.hide(observer, ["agent", "show", child.id])).watch, null);
   assert.equal(state().escalations.length, 1);
-  fs.writeFileSync(path.join(fixture.runRoot, "acceptance.json"), JSON.stringify({ schema: "sasu.native-hide.acceptance.v2", printOnlyDispatch: true, nativePrompt: true, sameIntentSameChild: true, nestedObserverLineage: true, childRolesRefused: true, directBlockReply: true, visibleAdvisor: true, confirmedReportEndsWatch: true }) + "\n");
+  fs.writeFileSync(path.join(fixture.runRoot, "acceptance.json"), JSON.stringify({ schema: "sasu.native-hide.acceptance.v3", printOnlyDispatch: true, nativePrompt: true, sameIntentSameChild: true, nestedObserverLineage: true, childRolesRefused: true, directBlockReply: true, visibleAdvisor: true, claimedReportEndsWatch: true }) + "\n");
 });

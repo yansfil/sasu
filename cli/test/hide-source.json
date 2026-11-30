@@ -1,5 +1,5 @@
 {
-  "repo": "modakbul-gongbang/hide",
-  "ref": "9f1448778424cc75d17c606b9dc2f19875d1239a",
-  "note": "Hide main with the caller endpoint and CLI contract, where a caller outside an agent pane is refused agent_pane_required. Native tests require a private build of this commit with its adjacent daemon, hooks, host helper and pinned Herdr resources."
+  "repo": "with-hide/hide",
+  "ref": "14dd4204d4951dee1143b2149d9ffe379540ed54",
+  "note": "Hide main after contract format 2 (f9c12c3f3e, what ships as 1.3.0): every answer is {ok, value} or {ok, error}. Native tests require a private build of this commit with scripts/verify-cargo.sh cli: hide, hided, hide-agent-hooks and hide-holder side by side; the holder links hide-vt, whose pinned Zig and terminal-parser inputs the build downloads once (HIDE_BUILD_CACHE)."
 }
