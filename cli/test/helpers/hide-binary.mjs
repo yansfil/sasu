@@ -17,8 +17,10 @@ export function requireRealHide() {
   if (!candidate || !path.isAbsolute(candidate)) throw new Error("SASU_TEST_HIDE must name the exact pinned candidate hide executable");
   fs.accessSync(candidate, fs.constants.X_OK);
   const resources = path.dirname(candidate);
-  const platform = process.platform === "darwin" && process.arch === "arm64" ? "macos-aarch64" : process.platform === "linux" && process.arch === "x64" ? "linux-x86_64" : null;
-  if (!platform) throw new Error("native Hide integration supports macOS arm64 and Linux x64");
-  for (const executable of ["hided", "herdr", "hide-agent-hooks", `hide-host-helper-${platform}`]) fs.accessSync(path.join(resources, executable), fs.constants.X_OK);
-  return { hide: candidate, hided: path.join(resources, "hided"), herdr: path.join(resources, "herdr"), resources };
+  // A candidate built from another pin, such as a stale cache entry, is not the Hide this tree pins.
+  const pin = JSON.parse(fs.readFileSync(fileURLToPath(new URL("../hide-source.json", import.meta.url)), "utf8"));
+  const built = JSON.parse(fs.readFileSync(path.join(resources, "sasu-hide-candidate.json"), "utf8"));
+  if (built.repo !== pin.repo || built.ref !== pin.ref) throw new Error(`SASU_TEST_HIDE was built from ${built.repo}@${built.ref}, not the pinned ${pin.repo}@${pin.ref}`);
+  for (const executable of ["hided", "hide-agent-hooks", "hide-holder"]) fs.accessSync(path.join(resources, executable), fs.constants.X_OK);
+  return { hide: candidate, hided: path.join(resources, "hided"), hooks: path.join(resources, "hide-agent-hooks"), resources };
 }

@@ -49,11 +49,31 @@ test("caller roles work without a renderer and never query workspace info", (t) 
   assert.doesNotThrow(() => assertObserverForRun(role, headless));
   assert.throws(() => assertNotImplementor(gate, { ...headless, HERDR_PANE_ID: child.pane }), refusal("observer_required"));
 });
+test("a run child in a Hide pane without Herdr is refused gate roles", (t) => {
+  // Hide's own engine names a pane HIDE_PANE_ID and removes every HERDR_* variable.
+  const { env } = fixture(t);
+  const pane = { ...env, HERDR_ENV: undefined, HERDR_PANE_ID: undefined, HERDR_SOCKET_PATH: undefined, HIDE_PANE_ID: child.pane, HIDE_FAKE_CALLER_ID: child.id };
+  assert.throws(() => assertNotImplementor(gate, pane), refusal("observer_required"));
+});
+test("gate roles refuse only a caller Hide names as a run child", (t) => {
+  const { env, argv } = fixture(t, [observer, child, { ...observer, id: "asleep", name: "asleep", runtime: "asleep" }]);
+  const pane = { ...env, HERDR_ENV: undefined, HERDR_PANE_ID: undefined, HERDR_SOCKET_PATH: undefined, HIDE_PANE_ID: "h1:p1" };
+  // A project with no run has no run child, so Hide is not asked.
+  assert.doesNotThrow(() => assertNotImplementor([], pane));
+  assert.deepEqual(argv(), []);
+  // A pane Hide knows no agent in (a plain shell, an unregistered agent) and a registration that is not live are no run child.
+  for (const code of ["agent_pane_required", "participant_unavailable", "participant_ended", "participant_session_changed", "participant_registering"]) {
+    assert.doesNotThrow(() => assertNotImplementor(gate, { ...pane, HIDE_FAKE_CALLER_ERROR: code }), code);
+  }
+  assert.doesNotThrow(() => assertNotImplementor(gate, { ...pane, HIDE_FAKE_CALLER_ID: "asleep" }));
+  assert.doesNotThrow(() => assertNotImplementor(gate, { ...pane, HIDE_FAKE_CALLER_ID: observer.id }));
+  assert.throws(() => assertNotImplementor(gate, { ...pane, HIDE_FAKE_CALLER_ID: child.id }), refusal("observer_required"));
+});
 test("role checks consume the caller answer independently of display environment", (t) => {
   const { env } = fixture(t);
   assert.throws(() => assertNotImplementor(gate, { ...env, HIDE_FAKE_CALLER_ID: child.id }), refusal("observer_required"));
   assert.doesNotThrow(() => assertObserverForRun(role, { ...env, HIDE_FAKE_CALLER_ID: observer.id, HERDR_PANE_ID: "old-pane", HERDR_SOCKET_PATH: undefined }));
-  for (const code of ["participant_unavailable", "participant_ended", "ambiguous_participant"]) {
+  for (const code of ["agent_pane_required", "participant_unavailable", "participant_ended", "ambiguous_participant"]) {
     assert.throws(() => assertObserverForRun(role, { ...env, HIDE_FAKE_CALLER_ERROR: code }), refusal(code));
   }
 });

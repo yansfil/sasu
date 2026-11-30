@@ -42,7 +42,8 @@ for (const format of FORMATS) {
     assert.equal(outside.status, 2);
     const env = replay(t, { list: outside, show: outside });
     assert.throws(() => listParticipants(env), refusal("agent_pane_required"));
-    assert.throws(() => assertNotImplementor([{ implementorName: "cap-a", projectRoot: "/fixture/project" }], env), refusal("agent_pane_required"));
+    // A caller outside every agent pane is no run child, so a specification gate runs for it.
+    assert.doesNotThrow(() => assertNotImplementor([{ implementorName: "cap-a", projectRoot: "/fixture/project" }], env));
   });
 }
 
