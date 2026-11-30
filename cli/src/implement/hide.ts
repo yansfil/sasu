@@ -95,15 +95,33 @@ function rejectRunChild(caller: ParticipantView, names: string[], projectRoot: s
   throw new HideCallFailed("this pane is a run child in Hide; its Observer must run this command", "observer_required");
 }
 
-/** Standalone gates work without Hide; a managed caller must have live context. */
+/**
+ * Hide's answers to `agent show here` that say it knows no agent as the caller:
+ * a plain shell pane (`agent_pane_required`), an agent that never registered or
+ * whose record ended or moved to another session, and a spawn not yet bound
+ * (`hide-core` coordination `here`).
+ */
+const UNKNOWN_CALLER = new Set(["agent_pane_required", "participant_unavailable", "participant_ended", "participant_session_changed", "participant_registering"]);
+
+/**
+ * Refuses only a caller that Hide names as one of these runs' children. Gates
+ * outside Hide, in a project with no run, or from a pane Hide knows no agent in
+ * run as they always did; an agent Hide knows is judged by its name, project
+ * and parent whether or not it is live.
+ */
 export function assertNotImplementor(runs: Array<{ implementorName?: string; projectRoot: string }>, env: NodeJS.ProcessEnv = process.env): void {
   // A pane names itself HIDE_PANE_ID under Hide's own engine, which removes
   // every HERDR_* variable; a Herdr-era Hide set only the Herdr ones.
   if (env["HERDR_ENV"] !== "1" && !env["HERDR_PANE_ID"]?.trim() && !env["HIDE_PANE_ID"]?.trim()) return;
-  const caller = currentParticipant(env);
-  for (const run of runs) {
-    if (run.implementorName !== undefined) rejectRunChild(caller, [run.implementorName], run.projectRoot);
+  const children = runs.filter((run): run is { implementorName: string; projectRoot: string } => run.implementorName !== undefined);
+  if (children.length === 0) return;
+  let caller: ParticipantView;
+  try { caller = participantView(call(["agent", "show", "here"], env)); }
+  catch (error) {
+    if (error instanceof HideCallFailed && error.code !== null && UNKNOWN_CALLER.has(error.code)) return;
+    throw error;
   }
+  for (const run of children) rejectRunChild(caller, [run.implementorName], run.projectRoot);
 }
 
 /** A lead may parent the Observer. Only this run's child relationship matters. */
