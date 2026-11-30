@@ -119,7 +119,7 @@ export async function nativeHideFixture(t) {
   const state = path.join(ipc, "hide");
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (/^(HERDR_|HIDE_|HCOORD_|CLAUDE|CODEX_|SASU_)/.test(key)) delete env[key];
-  Object.assign(env, { HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_STATE_HOME: path.join(home, ".state"), XDG_CACHE_HOME: path.join(home, ".cache"), CLAUDE_CONFIG_DIR: path.join(home, ".claude"), CODEX_HOME: path.join(home, ".codex"), SHELL: "/bin/zsh", PATH: [bin, candidate.resources, path.dirname(process.execPath), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(path.delimiter), skip_global_compinit: "1",
+  Object.assign(env, { HOME: home, XDG_CONFIG_HOME: path.join(home, ".config"), XDG_STATE_HOME: path.join(home, ".state"), XDG_CACHE_HOME: path.join(home, ".cache"), CODEX_HOME: path.join(home, ".codex"), SHELL: "/bin/zsh", PATH: [bin, candidate.resources, path.dirname(process.execPath), "/usr/bin", "/bin", "/usr/sbin", "/sbin"].join(path.delimiter), skip_global_compinit: "1",
     // A private daemon: its own state and port, no window opened, no Tailscale and no other Hide reached.
     HIDE_STATE_DIR: state, HIDE_PORT: "0", HIDE_KEEP_ALIVE: "1", HIDE_OPEN_COMMAND: "/usr/bin/true", HIDE_TAILSCALE_BIN: path.join(home, "absent-tailscale"), HIDE_PEER_DIRECT: "127.0.0.1:0" });
   const source = path.join(runRoot, "provider.c");
@@ -242,6 +242,8 @@ int main(int argc,char **argv) {
   return { root, home, runRoot, candidate, cleanup, startObserver, command, diagnose,
     /** The native session the provider in `pane` reported to Hide. */
     session: (pane) => sessions().get(pane),
+    /** The agent in `pane` answered `prompt` and ended its turn, as its session file records it. */
+    finishTurn: (pane, prompt) => command(pane, process.execPath, [commandRunner, "--turn", sessions().get(pane), prompt]),
     sasu: (pane, argv, options) => command(pane, process.execPath, [CLI, ...argv, "--json"], options),
     hide: (pane, argv) => command(pane, candidate.hide, argv),
   };
