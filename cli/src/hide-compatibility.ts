@@ -19,44 +19,57 @@ interface AnswerRequirement {
 const text = { type: "text" };
 const key = { type: "key" };
 const string: AnswerRequirement = { types: ["string"] };
-const agent: AnswerRequirement = {
+/** The field naming the device an agent runs on: `machine` in format 1, `device_id` from format 2. */
+const agentAnswer = (deviceField: "machine" | "device_id"): AnswerRequirement => ({
   types: ["object"],
   fields: {
-    id: string, name: string, machine: string, hostScope: string, pane: string,
+    id: string, name: string, [deviceField]: string, hostScope: string, pane: string,
     parent: { types: ["string", "null"] }, project: { types: ["string", "null"] },
-    runtime: { types: ["string"], enum: ["running", "ended"] }, registered: { types: ["boolean"] },
+    runtime: { types: ["string"], enum: ["running", "asleep", "closed", "ended"] }, registered: { types: ["boolean"] },
   },
+});
+const answersFor = (deviceField: "machine" | "device_id") => {
+  const agent = agentAnswer(deviceField);
+  return {
+    agent,
+    agent_show: agent,
+    agent_list: { types: ["object"], fields: { items: { types: ["array"], items: agent } } },
+    letter: { types: ["object"] },
+    inbox: { types: ["object"], fields: { letters: { types: ["array"] } } },
+  } satisfies Record<string, AnswerRequirement>;
 };
+const valueEnvelope = { ok: "ok", answer: "value", code: "error.code" };
+const resultEnvelope = { ok: "ok", answer: "result", code: "reason" };
 const command = (name: string, options: CommandRequirement["options"] = {}, answers: readonly string[] = [], argument?: string, rest = false): CommandRequirement => ({
   command: name, arguments: argument ? [{ name: argument, value: key }] : [], options, rest, answers,
 });
 
-/** Only the consumed public surface. Additive upstream commands are compatible. */
+/**
+ * Only the consumed public surface. Additive upstream commands are compatible.
+ * Format 1 (Hide up to 1.2.x) names the device `machine` and answers the letter
+ * topics `request` and `inbox` under `result`/`reason`; format 2 (Hide 1.3.0)
+ * answers every topic under `value`/`error.code` and names the device `device_id`.
+ */
 export const REQUIRED_HIDE_CONTRACT = {
-  format: 1,
+  formats: [1, 2] as const,
   commands: [
-    { ...command("agent show here", {}, ["agent"]), refusals: [
+    { ...command("agent show here", {}, ["agent_show"]), refusals: [
       "agent_pane_required", "caller_identity_conflict", "participant_unavailable",
       "participant_ended", "participant_session_changed", "ambiguous_participant",
     ] },
     command("agent list", {}, ["agent_list"]),
     command("agent spawn", { "--parent": text, "--name": text, "--intent": text, "--kind": text, "--repo": text, "--branch": text, "--path": text }, ["agent"], undefined, true),
-    command("request send", { "--intent": key, "--body": { type: "body" }, "--kind": { type: "one_of", values: ["request", "block", "report"] } }, ["letter"], "target"),
+    command("request send", { "--intent": key, "--body": { type: "body" }, "--kind": { type: "one_of", values: ["request", "block", "report"] } }, ["letter", "queued"], "target"),
     command("request reply", { "--intent": key, "--body": { type: "body" } }, ["letter"], "id"),
     command("inbox", {}, ["inbox"]),
   ],
   envelopes: {
-    agent: { ok: "ok", answer: "value", code: "error.code" },
-    request: { ok: "ok", answer: "result", code: "reason" },
-    inbox: { ok: "ok", answer: "result", code: "reason" },
-  },
-  answers: {
-    agent,
-    agent_list: { types: ["object"], fields: { items: { types: ["array"], items: agent } } },
-    letter: { types: ["object"] },
-    inbox: { types: ["array"] },
-  } satisfies Record<string, AnswerRequirement>,
+    1: { agent: valueEnvelope, request: resultEnvelope, inbox: resultEnvelope },
+    2: { agent: valueEnvelope, request: valueEnvelope, inbox: valueEnvelope },
+  } satisfies Record<HideContractFormat, Record<string, Readonly<Record<string, string>>>>,
+  answers: { 1: answersFor("machine"), 2: answersFor("device_id") },
 };
+type HideContractFormat = 1 | 2;
 
 export interface HideVersion { version: string; commit: string; contract: string }
 export interface HideCompatibility {
@@ -121,7 +134,8 @@ export function compareHideContract(versionValue: unknown, contractValue: unknow
   if (!contract || contract.digest !== version.contract || !Array.isArray(contract.commands) || !object(contract.answers) || !object(contract.envelopes)) {
     return result("HIDE_CONTRACT_INVALID", installed, ["Hide contract is missing, malformed or disagrees with its version digest; retry after installing one consistent build"]);
   }
-  if (contract.format !== REQUIRED_HIDE_CONTRACT.format) return result("HIDE_CONTRACT_UNSUPPORTED", installed, ["unsupported Hide contract format; install a compatible build"]);
+  const format = REQUIRED_HIDE_CONTRACT.formats.find((supported) => supported === contract.format);
+  if (format === undefined) return result("HIDE_CONTRACT_UNSUPPORTED", installed, ["unsupported Hide contract format; install a compatible build"]);
   const issues: string[] = [];
   for (const expected of REQUIRED_HIDE_CONTRACT.commands) {
     const matches = contract.commands.filter((entry) => object(entry)?.command === expected.command);
@@ -153,12 +167,12 @@ export function compareHideContract(versionValue: unknown, contractValue: unknow
     }
   }
   const envelopes = object(contract.envelopes)!;
-  for (const [topic, expected] of Object.entries(REQUIRED_HIDE_CONTRACT.envelopes)) {
+  for (const [topic, expected] of Object.entries(REQUIRED_HIDE_CONTRACT.envelopes[format])) {
     const envelope = object(envelopes[topic]);
     if (!envelope || Object.entries(expected).some(([key, value]) => envelope[key] !== value)) issues.push(`unsupported response envelope: ${topic}`);
   }
   const answers = object(contract.answers)!;
-  for (const [name, expected] of Object.entries(REQUIRED_HIDE_CONTRACT.answers)) {
+  for (const [name, expected] of Object.entries(REQUIRED_HIDE_CONTRACT.answers[format])) {
     const root = object(answers[name]);
     if (!root || !schemaCompatible(root, expected, root)) issues.push(`missing or unsupported answer schema: ${name}`);
   }

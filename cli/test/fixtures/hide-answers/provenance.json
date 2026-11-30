@@ -1,0 +1,5 @@
+{
+  "1.2.13": "Hide 1.2.13 (commit b9e47bb8fa7d9cf80d54737c60238241cda0f1a5), answers 005, 016, 020, 228 of agents/runs/cli-naming-2/answers-1.2.13, captured by the capture harness of mission-118 on 2026-11-29; ids are normalised to <id-N> placeholders.",
+  "format-2": "The candidate of Hide 1.3.0 (branch m118/shape of with-hide/hide, contract digest sha256:b8cf257491db96898580c8dc597888d571ce746b4d6699235151397b0271f2ab), answers 005, 016, 020, 228 of its answers-shape capture, same harness and steps, same date.",
+  "line": "Each file is {caller, line, status, stderr, stdout}: the command typed, its exit status and what it printed."
+}

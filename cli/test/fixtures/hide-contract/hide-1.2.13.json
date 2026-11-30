@@ -1,0 +1,2517 @@
+{
+  "answers": {
+    "agent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "Actor": {
+          "properties": {
+            "device_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pane_id",
+            "name",
+            "kind",
+            "device_id",
+            "session"
+          ],
+          "type": "object"
+        },
+        "Connection": {
+          "enum": [
+            "connected",
+            "disconnected"
+          ],
+          "type": "string"
+        },
+        "Names": {
+          "properties": {
+            "tab": {
+              "$ref": "#/definitions/Outcome"
+            },
+            "workspace": {
+              "$ref": "#/definitions/Outcome"
+            }
+          },
+          "required": [
+            "workspace",
+            "tab"
+          ],
+          "type": "object"
+        },
+        "Outcome": {
+          "enum": [
+            "pending",
+            "applied",
+            "preserved",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "Runtime": {
+          "enum": [
+            "running",
+            "asleep",
+            "closed",
+            "ended"
+          ],
+          "type": "string"
+        },
+        "Watch": {
+          "properties": {
+            "activity_failures": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "first_warning_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "generation": {
+              "default": 0,
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "last_activity_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "last_state_change_seq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "last_status": {
+              "type": "string"
+            },
+            "operator_notified": {
+              "description": "The operator was told that the observer did not look at this quiet episode's first warning (`human::claim`); the episode's activity clears it. Left out of the file while false.",
+              "type": "boolean"
+            },
+            "parent": {
+              "$ref": "#/definitions/Actor"
+            },
+            "status_changed_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "target": {
+              "$ref": "#/definitions/Actor"
+            },
+            "warning_count": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "parent",
+            "target",
+            "last_activity_at_unix_ms",
+            "first_warning_at_unix_ms",
+            "warning_count",
+            "activity_failures",
+            "last_status",
+            "last_state_change_seq",
+            "status_changed_at_unix_ms",
+            "generation",
+            "operator_notified"
+          ],
+          "type": "object"
+        }
+      },
+      "description": "One registered agent, as `hide agent show`, `register`, `end` and `spawn` answer it.",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/Connection"
+        },
+        "hostScope": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Names"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Naming has its own receipt; it never changes successful spawn identity."
+        },
+        "origin": {
+          "description": "The spawner, independently of responsibility; null for ordinary roots.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin_tool": {
+          "description": "The name of the bot whose connection started this agent (PRD hide-external-control B31); absent for every other start.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pane": {
+          "description": "The agent's pane as the caller uses it: bare on the caller's own machine, `remote:<device>:pane:<id>` for one this core runs on another machine, `core:<device>:pane:<id>` for one another machine's own core keeps. Pass it as written. `hide agent end` answers `pane` with what became of the pane instead (`closed`, `kept`, `gone`, `other_agent`, `left`), so it names no address.",
+          "type": "string"
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "description": "The profile the agent runs with, named after its agent (`Claude · work`); null for its agent's built-in default (PRD agent-profiles B17).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registered": {
+          "type": "boolean"
+        },
+        "runtime": {
+          "$ref": "#/definitions/Runtime"
+        },
+        "session": {
+          "type": "string"
+        },
+        "watch": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Watch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The watch on this agent, if one is running."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "machine",
+        "hostScope",
+        "session",
+        "instance",
+        "pane",
+        "parent",
+        "origin",
+        "origin_tool",
+        "project",
+        "profile",
+        "runtime",
+        "connection",
+        "registered",
+        "watch"
+      ],
+      "title": "AgentView",
+      "type": "object"
+    },
+    "agent_show": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "Activity": {
+          "description": "Whether the agent is running a turn. A state the core cannot read now, a stale read or a device that does not answer, is `unknown`, never `stopped`.",
+          "enum": [
+            "working",
+            "stopped",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        "Actor": {
+          "properties": {
+            "device_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pane_id",
+            "name",
+            "kind",
+            "device_id",
+            "session"
+          ],
+          "type": "object"
+        },
+        "AgentState": {
+          "description": "What an agent is doing now, as the sidebar, `hide agent list` and `hide ps` read it from the core, for a parent deciding what to do about a child.",
+          "properties": {
+            "activity": {
+              "$ref": "#/definitions/Activity"
+            },
+            "lifecycle": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Runtime"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Where the agent is in its life, as `runtime` says; null for a spawn whose agent never registered."
+            },
+            "observed_at_unix_ms": {
+              "description": "When the core last read the agent's state; the state holds until a later read changes it. Absent when the core has never read it.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "pending_inputs": {
+              "description": "Input Hide typed into the agent that the agent has not recorded.",
+              "items": {
+                "$ref": "#/definitions/PendingInput"
+              },
+              "type": "array"
+            },
+            "waiting": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Waiting"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What the agent waits on: null only when the core knows it waits on nothing, `cause: unknown` when it cannot tell."
+            }
+          },
+          "required": [
+            "activity",
+            "lifecycle",
+            "observed_at_unix_ms",
+            "waiting",
+            "pending_inputs"
+          ],
+          "type": "object"
+        },
+        "Connection": {
+          "enum": [
+            "connected",
+            "disconnected"
+          ],
+          "type": "string"
+        },
+        "HumanKind": {
+          "description": "The two steps only a person can take (D-03); any other word is refused, so a judgement call still goes to the parent as a letter.",
+          "oneOf": [
+            {
+              "description": "Proving who you are: a sign-in, a re-authentication, an unlock.",
+              "enum": [
+                "auth"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Granting access: an app connection, an OS permission.",
+              "enum": [
+                "permission"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Confirming an install or an update an agent asked for with `hide skill` / `hide mcp` (PRD skill-mcp-manager B32): never declared with `hide agent ask-human`, it stands while the command waits and is answered on the confirm, not with Done.",
+              "enum": [
+                "install"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "HumanTurn": {
+          "description": "One agent's declaration. `id` names this declaration, not the agent: a different declaration is a new id, so a Done for an earlier one settles nothing and a letter is sent once per declaration.",
+          "properties": {
+            "declared_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/definitions/HumanKind"
+            },
+            "place": {
+              "description": "Where the person acts, as the agent wrote it on one line.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "kind",
+            "place",
+            "declared_at_unix_ms"
+          ],
+          "type": "object"
+        },
+        "InputKind": {
+          "description": "What was typed, for the notice and the row: a spawn's brief or a letter.",
+          "enum": [
+            "brief",
+            "letter"
+          ],
+          "type": "string"
+        },
+        "InputPhase": {
+          "description": "Where one typed input stands: typed and its record not yet owed or arrived, owed and missing, or missing with no typing left.",
+          "enum": [
+            "awaiting_record",
+            "unconfirmed",
+            "exhausted"
+          ],
+          "type": "string"
+        },
+        "Names": {
+          "properties": {
+            "tab": {
+              "$ref": "#/definitions/Outcome"
+            },
+            "workspace": {
+              "$ref": "#/definitions/Outcome"
+            }
+          },
+          "required": [
+            "workspace",
+            "tab"
+          ],
+          "type": "object"
+        },
+        "Outcome": {
+          "enum": [
+            "pending",
+            "applied",
+            "preserved",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "PendingInput": {
+          "description": "One input Hide typed that the agent has not recorded (docs/delivery.md, Input an agent did not take).",
+          "properties": {
+            "attempts": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "$ref": "#/definitions/InputKind"
+            },
+            "max_attempts": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "noticed_at_unix_ms": {
+              "description": "When its parent or sender was told it is unconfirmed.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "phase": {
+              "$ref": "#/definitions/InputPhase"
+            },
+            "request_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "spawn_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "typed_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "spawn_id",
+            "request_id",
+            "attempts",
+            "max_attempts",
+            "phase",
+            "typed_at_unix_ms",
+            "noticed_at_unix_ms"
+          ],
+          "type": "object"
+        },
+        "Runtime": {
+          "enum": [
+            "running",
+            "asleep",
+            "closed",
+            "ended"
+          ],
+          "type": "string"
+        },
+        "WaitCause": {
+          "description": "The causes an agent waits by: its own demand (docs/status-model.md, Where each axis comes from), a question the core laid on its row, or one of the escalation causes (with-hide/hide-private docs/task-identity.md, Delegated escalation).",
+          "oneOf": [
+            {
+              "enum": [
+                "unknown",
+                "question",
+                "approval",
+                "blocked",
+                "plan_review",
+                "mission_decision",
+                "mission_attention",
+                "input_unconfirmed",
+                "draft",
+                "parent_blocked",
+                "observer_unconfirmed"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The agent declared a step only a person can take (`hide agent ask-human`), its own or, for a delegated child, raised to the operator.",
+              "enum": [
+                "human_turn"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "Waiting": {
+          "description": "What an agent waits on, by the core's own cause.",
+          "properties": {
+            "cause": {
+              "$ref": "#/definitions/WaitCause"
+            },
+            "human": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/HumanTurn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "For `human_turn`: the declaration, its kind, place and when it was made (PRD ask-human B7). The device is the agent's `machine`."
+            },
+            "letter_id": {
+              "description": "The letter the wait is about.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "on": {
+              "description": "Who can answer: `operator`, or the registration id of the agent that should (a delegated child's parent). Absent when unknown.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "since_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "spawn_id": {
+              "description": "The spawn whose brief the wait is about.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "text": {
+              "description": "A short line saying what is asked, when the core has one. Copy for a reader, never a reason to act: `cause` is.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "cause",
+            "on",
+            "since_unix_ms",
+            "letter_id",
+            "spawn_id",
+            "text",
+            "human"
+          ],
+          "type": "object"
+        },
+        "Watch": {
+          "properties": {
+            "activity_failures": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "first_warning_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "generation": {
+              "default": 0,
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "last_activity_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "last_state_change_seq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "last_status": {
+              "type": "string"
+            },
+            "operator_notified": {
+              "description": "The operator was told that the observer did not look at this quiet episode's first warning (`human::claim`); the episode's activity clears it. Left out of the file while false.",
+              "type": "boolean"
+            },
+            "parent": {
+              "$ref": "#/definitions/Actor"
+            },
+            "status_changed_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "target": {
+              "$ref": "#/definitions/Actor"
+            },
+            "warning_count": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "parent",
+            "target",
+            "last_activity_at_unix_ms",
+            "first_warning_at_unix_ms",
+            "warning_count",
+            "activity_failures",
+            "last_status",
+            "last_state_change_seq",
+            "status_changed_at_unix_ms",
+            "generation",
+            "operator_notified"
+          ],
+          "type": "object"
+        }
+      },
+      "description": "`hide agent show`: the registration and what its agent is doing now.",
+      "properties": {
+        "connection": {
+          "$ref": "#/definitions/Connection"
+        },
+        "hostScope": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "instance": {
+          "type": "string"
+        },
+        "machine": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "names": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Names"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Naming has its own receipt; it never changes successful spawn identity."
+        },
+        "origin": {
+          "description": "The spawner, independently of responsibility; null for ordinary roots.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "origin_tool": {
+          "description": "The name of the bot whose connection started this agent (PRD hide-external-control B31); absent for every other start.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pane": {
+          "description": "The agent's pane as the caller uses it: bare on the caller's own machine, `remote:<device>:pane:<id>` for one this core runs on another machine, `core:<device>:pane:<id>` for one another machine's own core keeps. Pass it as written. `hide agent end` answers `pane` with what became of the pane instead (`closed`, `kept`, `gone`, `other_agent`, `left`), so it names no address.",
+          "type": "string"
+        },
+        "parent": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "profile": {
+          "description": "The profile the agent runs with, named after its agent (`Claude · work`); null for its agent's built-in default (PRD agent-profiles B17).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "registered": {
+          "type": "boolean"
+        },
+        "runtime": {
+          "$ref": "#/definitions/Runtime"
+        },
+        "session": {
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/definitions/AgentState"
+        },
+        "watch": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Watch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The watch on this agent, if one is running."
+        }
+      },
+      "required": [
+        "state",
+        "id",
+        "name",
+        "machine",
+        "hostScope",
+        "session",
+        "instance",
+        "pane",
+        "parent",
+        "origin",
+        "origin_tool",
+        "project",
+        "profile",
+        "runtime",
+        "connection",
+        "registered",
+        "watch"
+      ],
+      "title": "AgentShow",
+      "type": "object"
+    },
+    "agent_list": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "Actor": {
+          "properties": {
+            "device_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pane_id",
+            "name",
+            "kind",
+            "device_id",
+            "session"
+          ],
+          "type": "object"
+        },
+        "AgentView": {
+          "description": "One registered agent, as `hide agent show`, `register`, `end` and `spawn` answer it.",
+          "properties": {
+            "connection": {
+              "$ref": "#/definitions/Connection"
+            },
+            "hostScope": {
+              "type": "string"
+            },
+            "id": {
+              "type": "string"
+            },
+            "instance": {
+              "type": "string"
+            },
+            "machine": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "names": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Names"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Naming has its own receipt; it never changes successful spawn identity."
+            },
+            "origin": {
+              "description": "The spawner, independently of responsibility; null for ordinary roots.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "origin_tool": {
+              "description": "The name of the bot whose connection started this agent (PRD hide-external-control B31); absent for every other start.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pane": {
+              "description": "The agent's pane as the caller uses it: bare on the caller's own machine, `remote:<device>:pane:<id>` for one this core runs on another machine, `core:<device>:pane:<id>` for one another machine's own core keeps. Pass it as written. `hide agent end` answers `pane` with what became of the pane instead (`closed`, `kept`, `gone`, `other_agent`, `left`), so it names no address.",
+              "type": "string"
+            },
+            "parent": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "profile": {
+              "description": "The profile the agent runs with, named after its agent (`Claude · work`); null for its agent's built-in default (PRD agent-profiles B17).",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "project": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "registered": {
+              "type": "boolean"
+            },
+            "runtime": {
+              "$ref": "#/definitions/Runtime"
+            },
+            "session": {
+              "type": "string"
+            },
+            "watch": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Watch"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The watch on this agent, if one is running."
+            }
+          },
+          "required": [
+            "id",
+            "name",
+            "machine",
+            "hostScope",
+            "session",
+            "instance",
+            "pane",
+            "parent",
+            "origin",
+            "origin_tool",
+            "project",
+            "profile",
+            "runtime",
+            "connection",
+            "registered",
+            "watch"
+          ],
+          "type": "object"
+        },
+        "Connection": {
+          "enum": [
+            "connected",
+            "disconnected"
+          ],
+          "type": "string"
+        },
+        "Names": {
+          "properties": {
+            "tab": {
+              "$ref": "#/definitions/Outcome"
+            },
+            "workspace": {
+              "$ref": "#/definitions/Outcome"
+            }
+          },
+          "required": [
+            "workspace",
+            "tab"
+          ],
+          "type": "object"
+        },
+        "Outcome": {
+          "enum": [
+            "pending",
+            "applied",
+            "preserved",
+            "failed"
+          ],
+          "type": "string"
+        },
+        "Runtime": {
+          "enum": [
+            "running",
+            "asleep",
+            "closed",
+            "ended"
+          ],
+          "type": "string"
+        },
+        "Watch": {
+          "properties": {
+            "activity_failures": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "first_warning_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "generation": {
+              "default": 0,
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "id": {
+              "type": "string"
+            },
+            "last_activity_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "last_state_change_seq": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "last_status": {
+              "type": "string"
+            },
+            "operator_notified": {
+              "description": "The operator was told that the observer did not look at this quiet episode's first warning (`human::claim`); the episode's activity clears it. Left out of the file while false.",
+              "type": "boolean"
+            },
+            "parent": {
+              "$ref": "#/definitions/Actor"
+            },
+            "status_changed_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "target": {
+              "$ref": "#/definitions/Actor"
+            },
+            "warning_count": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "id",
+            "parent",
+            "target",
+            "last_activity_at_unix_ms",
+            "first_warning_at_unix_ms",
+            "warning_count",
+            "activity_failures",
+            "last_status",
+            "last_state_change_seq",
+            "status_changed_at_unix_ms",
+            "generation",
+            "operator_notified"
+          ],
+          "type": "object"
+        }
+      },
+      "description": "`hide agent list`.",
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/definitions/AgentView"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "AgentList",
+      "type": "object"
+    },
+    "letter": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "Actor": {
+          "properties": {
+            "device_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pane_id",
+            "name",
+            "kind",
+            "device_id",
+            "session"
+          ],
+          "type": "object"
+        },
+        "AnswerWaitEnd": {
+          "description": "Why a letter stopped waiting for an answer nobody gave.",
+          "oneOf": [
+            {
+              "description": "The sender's or the recipient's registration ended.",
+              "enum": [
+                "party_ended"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The letter was sent 24 hours ago and no answer came.",
+              "enum": [
+                "deadline"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "BellFailure": {
+          "description": "A bell that failed: the doorbell's code for it, and whether the engine had been asked to type the line, so it may be in the agent's input (`docs/delivery.md`, Letters while the agent works). A failure that typed nothing after one that may have keeps that one's `maybe_typed` and time: the line it may have typed is still where it was.",
+          "properties": {
+            "at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "code": {
+              "type": "string"
+            },
+            "maybe_typed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "code",
+            "maybe_typed",
+            "at_unix_ms"
+          ],
+          "type": "object"
+        },
+        "BellTurn": {
+          "description": "The native session and submitted bell digest that own this intake.",
+          "properties": {
+            "digest": {
+              "type": "string"
+            },
+            "session": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "session",
+            "digest"
+          ],
+          "type": "object"
+        },
+        "SendRoute": {
+          "description": "How an input was last sent, which decides whether Hide may send it again and what its unconfirmed notice says (`docs/delivery.md`, The input ladder).",
+          "oneOf": [
+            {
+              "description": "Typed into the pane: something on its screen may have taken it, so it is typed again once someone answered that screen.",
+              "enum": [
+                "typed"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Carried by the agent's start as its prompt argument (`AgentApi::LaunchPrompt`): the CLI holds it through its own start screens and submits it after them.",
+              "enum": [
+                "launch"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "A queue send saved by an earlier build. Keep its receipt and never type it again: the queue can still deliver it after this upgrade.",
+              "enum": [
+                "channel"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The send's answer was lost: it may have arrived.",
+              "enum": [
+                "lost"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "State": {
+          "description": "Where a letter stands. Hide ends a pending letter one of four ways (PRD letters-missions-simplify D-04): `delivered` once its recipient took it in, `superseded` by its sender's newer letter under the same intent, `no_recipient` when its recipient ended with no agent after it in its pane, and `expired` only at the update to this build. `acknowledged` is a delivered letter with its recipient's receipt, and `cancelled` its sender's own withdrawal.",
+          "oneOf": [
+            {
+              "enum": [
+                "pending",
+                "delivered",
+                "acknowledged",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The same sender sent another body under the same intent while this one waited (`mailbox::send`).",
+              "enum": [
+                "superseded"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Its recipient's registration ended with no successor (B2).",
+              "enum": [
+                "no_recipient"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Ended at the update to this build (B25): a Hide letter still waiting then, or a letter an older build ended at its delivery deadline, which it called `undelivered`.",
+              "enum": [
+                "expired"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "WarningReceipt": {
+          "description": "The inactivity episode and external notification reservation survive the watch itself, so stopping/restarting or sibling watches cannot resend.",
+          "properties": {
+            "activity_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ordinal": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "parent_notified": {
+              "default": false,
+              "type": "boolean"
+            },
+            "target": {
+              "$ref": "#/definitions/Actor"
+            }
+          },
+          "required": [
+            "target",
+            "activity_at_unix_ms",
+            "ordinal",
+            "parent_notified"
+          ],
+          "type": "object"
+        }
+      },
+      "properties": {
+        "answer_wait_ended": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AnswerWaitEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set when the wait for an answer ended without one; null otherwise."
+        },
+        "bell_attempts": {
+          "default": null,
+          "format": "uint8",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "bell_ended": {
+          "default": null,
+          "description": "The bells whose result the store recorded: the doorbell rings a letter one bell at a time and records how each ended (typed, failed, or held after its reservation) before it reserves the next, so a result ends the bell reserved last. Fewer than `bell_attempts` while a bell is on its way. Null on a letter an earlier build rang, which kept no such count; an older build drops the field at its next save.",
+          "format": "uint8",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "bell_errors": {
+          "format": "uint8",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "bell_failure": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BellFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why the letter's last bell failed, while no bell typed after it went through; absent otherwise. Its sender reads the cause here, and the doorbell reads whether the line may be in the agent's input. An older build drops the field at its next save."
+        },
+        "bell_line": {
+          "default": null,
+          "description": "The line the doorbell typed for this letter last, saved with its reservation before it was typed; null until the first bell. A submitted prompt is that bell when its canonical digest matches this line; older hooks' whole-line digests remain accepted too.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bell_route": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/SendRoute"
+            }
+          ],
+          "default": "typed",
+          "description": "How the last bell was sent (`delivery::ladder`), which words its unconfirmed notice; the recipient's record confirms it either way."
+        },
+        "bell_sent": {
+          "type": "boolean"
+        },
+        "bell_turn": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BellTurn"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "bell_typed_at_unix_ms": {
+          "default": null,
+          "description": "When the doorbell last typed this letter's bell into its recipient's pane (`agent.prompt` answered); the recipient's own record of the prompt confirms it (`delivery::typed`). Null until a bell was typed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "body": {
+          "type": "string"
+        },
+        "core_id": {
+          "description": "The id the sending core's ledger gives this letter, on a letter an agent of another core sent (PRD device-connect-iroh D-72): on the link a letter is named by its sender's machine and that id, so a reply to this one names it. Absent on every other letter; an older build drops the field at its next save.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at_unix_ms": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "finished_at_unix_ms": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "forced": {
+          "default": false,
+          "description": "Sent with `hide request send --force` (PRD engine-bundle-1 D-14): its composer was read empty when it was sent, and the doorbell types its bell even while the recipient works, after reading the composer empty once more; a composer that shows text then leaves it an ordinary letter sent with `--now`. An older build drops the field and the letter waits as a `--now` letter.",
+          "type": "boolean"
+        },
+        "from": {
+          "default": null,
+          "description": "The registration that sent the letter (PRD letters-missions-simplify D-02), whose live successor an answer goes to; null when the sender had none, as an older build's letters may.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "handed": {
+          "default": false,
+          "description": "A prompt hook of the recipient's own session asked with the bell line's digest and was handed the letter's body to print. No bell is typed for it again, whether or not the hook's confirmation arrived (`delivery::doorbell`): the next bell's batch for the same recipient, a tool or turn-end hook or `hide inbox` brings it instead, and when its recipient ends with no successor it ends delivered without a receipt (`Ledger::end_letters_to`).",
+          "type": "boolean"
+        },
+        "handed_at_unix_ms": {
+          "default": null,
+          "description": "When a hook last handed the letter over, at a prompt (`handed`) or at a tool (`tool_handovers`), on the core's clock: a rest whose state moved after it is a rest that hook had ended before, when the core asks the pane's machine for a confirmation it could not send (`Doorbell::settle_owed`). Null until handed, and for a letter an older build handed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "hook_confirmed": {
+          "default": null,
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "human_notified": {
+          "default": false,
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "immediate": {
+          "default": false,
+          "description": "Sent with `hide request send --now`: delivered at the recipient's next safe gap while it works, without the mid-turn wait (PRD letters-to-busy-agents D-05). An older build drops the field at its next save, and the letter then waits as any other.",
+          "type": "boolean"
+        },
+        "input_noticed": {
+          "default": 0,
+          "description": "The bell whose unconfirmed notice the sender was sent, 0 for none.",
+          "format": "uint8",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input_noticed_at_unix_ms": {
+          "default": 0,
+          "description": "When that notice was sent, 0 for none.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "intent": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "recipient": {
+          "$ref": "#/definitions/Actor"
+        },
+        "reply_to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sender": {
+          "$ref": "#/definitions/Actor"
+        },
+        "state": {
+          "$ref": "#/definitions/State"
+        },
+        "to": {
+          "default": null,
+          "description": "The registration the letter is addressed to: the agent, not its pane. `recipient` is where that registration runs now, which the store keeps with it: a move, a wake or Reopen carries it (`coordination::rebind`), and an end hands a pending letter to the agent that took over its pane (`coordination::succeed`) or ends it `no_recipient`. A letter an agent, a tool or Desk sends always names one, since the send registers an agent that had none (`Runtime::prepare_as`); null only when a letter Hide writes, or an older build wrote, went to an agent with none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_handovers": {
+          "default": 0,
+          "description": "How many tool events handed the letter over while its recipient worked (PRD letters-to-busy-agents D-11): a handover is confirmed by the script once the host kept it, and after three unconfirmed ones the letter waits for the next prompt or `hide inbox`, as it does after three bells.",
+          "format": "uint8",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "waiting_answer": {
+          "type": "boolean"
+        },
+        "watch_warning": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/WarningReceipt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "written": {
+          "default": null,
+          "description": "How many bytes at the start of `body` its sender wrote, when the core appended something after them (a report's list of the Views its sender opened, `Runtime::list_opened_views`); null when the body is all the sender's. A send under the same intent is the same letter again only when it says exactly the sender's part (B5).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "intent",
+        "sender",
+        "recipient",
+        "from",
+        "to",
+        "kind",
+        "body",
+        "written",
+        "state",
+        "hook_confirmed",
+        "waiting_answer",
+        "reply_to",
+        "created_at_unix_ms",
+        "finished_at_unix_ms",
+        "bell_errors",
+        "bell_sent",
+        "bell_attempts",
+        "human_notified",
+        "watch_warning",
+        "answer_wait_ended",
+        "bell_line",
+        "bell_turn",
+        "handed",
+        "handed_at_unix_ms",
+        "immediate",
+        "forced",
+        "tool_handovers",
+        "bell_typed_at_unix_ms",
+        "bell_route",
+        "input_noticed",
+        "input_noticed_at_unix_ms",
+        "bell_ended",
+        "core_id"
+      ],
+      "title": "Letter",
+      "type": "object"
+    },
+    "inbox": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "definitions": {
+        "Actor": {
+          "properties": {
+            "device_id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "pane_id": {
+              "type": "string"
+            },
+            "session": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "pane_id",
+            "name",
+            "kind",
+            "device_id",
+            "session"
+          ],
+          "type": "object"
+        },
+        "AnswerWaitEnd": {
+          "description": "Why a letter stopped waiting for an answer nobody gave.",
+          "oneOf": [
+            {
+              "description": "The sender's or the recipient's registration ended.",
+              "enum": [
+                "party_ended"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The letter was sent 24 hours ago and no answer came.",
+              "enum": [
+                "deadline"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "BellFailure": {
+          "description": "A bell that failed: the doorbell's code for it, and whether the engine had been asked to type the line, so it may be in the agent's input (`docs/delivery.md`, Letters while the agent works). A failure that typed nothing after one that may have keeps that one's `maybe_typed` and time: the line it may have typed is still where it was.",
+          "properties": {
+            "at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "code": {
+              "type": "string"
+            },
+            "maybe_typed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "code",
+            "maybe_typed",
+            "at_unix_ms"
+          ],
+          "type": "object"
+        },
+        "BellTurn": {
+          "description": "The native session and submitted bell digest that own this intake.",
+          "properties": {
+            "digest": {
+              "type": "string"
+            },
+            "session": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "session",
+            "digest"
+          ],
+          "type": "object"
+        },
+        "Folded": {
+          "description": "One sender's folded letters in a bundle.",
+          "properties": {
+            "ids": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "sender": {
+              "type": "string"
+            },
+            "sender_kind": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "sender",
+            "sender_kind",
+            "ids"
+          ],
+          "type": "object"
+        },
+        "Letter": {
+          "properties": {
+            "answer_wait_ended": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/AnswerWaitEnd"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Set when the wait for an answer ended without one; null otherwise."
+            },
+            "bell_attempts": {
+              "default": null,
+              "format": "uint8",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "bell_ended": {
+              "default": null,
+              "description": "The bells whose result the store recorded: the doorbell rings a letter one bell at a time and records how each ended (typed, failed, or held after its reservation) before it reserves the next, so a result ends the bell reserved last. Fewer than `bell_attempts` while a bell is on its way. Null on a letter an earlier build rang, which kept no such count; an older build drops the field at its next save.",
+              "format": "uint8",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "bell_errors": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "bell_failure": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/BellFailure"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Why the letter's last bell failed, while no bell typed after it went through; absent otherwise. Its sender reads the cause here, and the doorbell reads whether the line may be in the agent's input. An older build drops the field at its next save."
+            },
+            "bell_line": {
+              "default": null,
+              "description": "The line the doorbell typed for this letter last, saved with its reservation before it was typed; null until the first bell. A submitted prompt is that bell when its canonical digest matches this line; older hooks' whole-line digests remain accepted too.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "bell_route": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SendRoute"
+                }
+              ],
+              "default": "typed",
+              "description": "How the last bell was sent (`delivery::ladder`), which words its unconfirmed notice; the recipient's record confirms it either way."
+            },
+            "bell_sent": {
+              "type": "boolean"
+            },
+            "bell_turn": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/BellTurn"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "bell_typed_at_unix_ms": {
+              "default": null,
+              "description": "When the doorbell last typed this letter's bell into its recipient's pane (`agent.prompt` answered); the recipient's own record of the prompt confirms it (`delivery::typed`). Null until a bell was typed.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "body": {
+              "type": "string"
+            },
+            "core_id": {
+              "description": "The id the sending core's ledger gives this letter, on a letter an agent of another core sent (PRD device-connect-iroh D-72): on the link a letter is named by its sender's machine and that id, so a reply to this one names it. Absent on every other letter; an older build drops the field at its next save.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "created_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "finished_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "forced": {
+              "default": false,
+              "description": "Sent with `hide request send --force` (PRD engine-bundle-1 D-14): its composer was read empty when it was sent, and the doorbell types its bell even while the recipient works, after reading the composer empty once more; a composer that shows text then leaves it an ordinary letter sent with `--now`. An older build drops the field and the letter waits as a `--now` letter.",
+              "type": "boolean"
+            },
+            "from": {
+              "default": null,
+              "description": "The registration that sent the letter (PRD letters-missions-simplify D-02), whose live successor an answer goes to; null when the sender had none, as an older build's letters may.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "handed": {
+              "default": false,
+              "description": "A prompt hook of the recipient's own session asked with the bell line's digest and was handed the letter's body to print. No bell is typed for it again, whether or not the hook's confirmation arrived (`delivery::doorbell`): the next bell's batch for the same recipient, a tool or turn-end hook or `hide inbox` brings it instead, and when its recipient ends with no successor it ends delivered without a receipt (`Ledger::end_letters_to`).",
+              "type": "boolean"
+            },
+            "handed_at_unix_ms": {
+              "default": null,
+              "description": "When a hook last handed the letter over, at a prompt (`handed`) or at a tool (`tool_handovers`), on the core's clock: a rest whose state moved after it is a rest that hook had ended before, when the core asks the pane's machine for a confirmation it could not send (`Doorbell::settle_owed`). Null until handed, and for a letter an older build handed.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "hook_confirmed": {
+              "default": null,
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "human_notified": {
+              "default": false,
+              "type": "boolean"
+            },
+            "id": {
+              "type": "string"
+            },
+            "immediate": {
+              "default": false,
+              "description": "Sent with `hide request send --now`: delivered at the recipient's next safe gap while it works, without the mid-turn wait (PRD letters-to-busy-agents D-05). An older build drops the field at its next save, and the letter then waits as any other.",
+              "type": "boolean"
+            },
+            "input_noticed": {
+              "default": 0,
+              "description": "The bell whose unconfirmed notice the sender was sent, 0 for none.",
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "input_noticed_at_unix_ms": {
+              "default": 0,
+              "description": "When that notice was sent, 0 for none.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "intent": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            },
+            "recipient": {
+              "$ref": "#/definitions/Actor"
+            },
+            "reply_to": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "sender": {
+              "$ref": "#/definitions/Actor"
+            },
+            "state": {
+              "$ref": "#/definitions/State"
+            },
+            "to": {
+              "default": null,
+              "description": "The registration the letter is addressed to: the agent, not its pane. `recipient` is where that registration runs now, which the store keeps with it: a move, a wake or Reopen carries it (`coordination::rebind`), and an end hands a pending letter to the agent that took over its pane (`coordination::succeed`) or ends it `no_recipient`. A letter an agent, a tool or Desk sends always names one, since the send registers an agent that had none (`Runtime::prepare_as`); null only when a letter Hide writes, or an older build wrote, went to an agent with none.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "tool_handovers": {
+              "default": 0,
+              "description": "How many tool events handed the letter over while its recipient worked (PRD letters-to-busy-agents D-11): a handover is confirmed by the script once the host kept it, and after three unconfirmed ones the letter waits for the next prompt or `hide inbox`, as it does after three bells.",
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "waiting_answer": {
+              "type": "boolean"
+            },
+            "watch_warning": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/WarningReceipt"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "written": {
+              "default": null,
+              "description": "How many bytes at the start of `body` its sender wrote, when the core appended something after them (a report's list of the Views its sender opened, `Runtime::list_opened_views`); null when the body is all the sender's. A send under the same intent is the same letter again only when it says exactly the sender's part (B5).",
+              "format": "uint",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "id",
+            "intent",
+            "sender",
+            "recipient",
+            "from",
+            "to",
+            "kind",
+            "body",
+            "written",
+            "state",
+            "hook_confirmed",
+            "waiting_answer",
+            "reply_to",
+            "created_at_unix_ms",
+            "finished_at_unix_ms",
+            "bell_errors",
+            "bell_sent",
+            "bell_attempts",
+            "human_notified",
+            "watch_warning",
+            "answer_wait_ended",
+            "bell_line",
+            "bell_turn",
+            "handed",
+            "handed_at_unix_ms",
+            "immediate",
+            "forced",
+            "tool_handovers",
+            "bell_typed_at_unix_ms",
+            "bell_route",
+            "input_noticed",
+            "input_noticed_at_unix_ms",
+            "bell_ended",
+            "core_id"
+          ],
+          "type": "object"
+        },
+        "SendRoute": {
+          "description": "How an input was last sent, which decides whether Hide may send it again and what its unconfirmed notice says (`docs/delivery.md`, The input ladder).",
+          "oneOf": [
+            {
+              "description": "Typed into the pane: something on its screen may have taken it, so it is typed again once someone answered that screen.",
+              "enum": [
+                "typed"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Carried by the agent's start as its prompt argument (`AgentApi::LaunchPrompt`): the CLI holds it through its own start screens and submits it after them.",
+              "enum": [
+                "launch"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "A queue send saved by an earlier build. Keep its receipt and never type it again: the queue can still deliver it after this upgrade.",
+              "enum": [
+                "channel"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The send's answer was lost: it may have arrived.",
+              "enum": [
+                "lost"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "State": {
+          "description": "Where a letter stands. Hide ends a pending letter one of four ways (PRD letters-missions-simplify D-04): `delivered` once its recipient took it in, `superseded` by its sender's newer letter under the same intent, `no_recipient` when its recipient ended with no agent after it in its pane, and `expired` only at the update to this build. `acknowledged` is a delivered letter with its recipient's receipt, and `cancelled` its sender's own withdrawal.",
+          "oneOf": [
+            {
+              "enum": [
+                "pending",
+                "delivered",
+                "acknowledged",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "The same sender sent another body under the same intent while this one waited (`mailbox::send`).",
+              "enum": [
+                "superseded"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Its recipient's registration ended with no successor (B2).",
+              "enum": [
+                "no_recipient"
+              ],
+              "type": "string"
+            },
+            {
+              "description": "Ended at the update to this build (B25): a Hide letter still waiting then, or a letter an older build ended at its delivery deadline, which it called `undelivered`.",
+              "enum": [
+                "expired"
+              ],
+              "type": "string"
+            }
+          ]
+        },
+        "WarningReceipt": {
+          "description": "The inactivity episode and external notification reservation survive the watch itself, so stopping/restarting or sibling watches cannot resend.",
+          "properties": {
+            "activity_at_unix_ms": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "ordinal": {
+              "format": "uint8",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "parent_notified": {
+              "default": false,
+              "type": "boolean"
+            },
+            "target": {
+              "$ref": "#/definitions/Actor"
+            }
+          },
+          "required": [
+            "target",
+            "activity_at_unix_ms",
+            "ordinal",
+            "parent_notified"
+          ],
+          "type": "object"
+        }
+      },
+      "description": "`hide inbox`: the caller's letters as one bundle, as a handover gives them (`docs/delivery.md`, One bundle per handover).",
+      "properties": {
+        "ack_command": {
+          "description": "The one command that acknowledges exactly the pending letters this answer lists, folded ones included, by a token naming the bundle, for an agent with no prompt hook to confirm it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "folded": {
+          "description": "Per sender, the older letters the bundle folded, oldest first; each opens with `hide request show <id>`.",
+          "items": {
+            "$ref": "#/definitions/Folded"
+          },
+          "type": "array"
+        },
+        "letters": {
+          "description": "The letters shown in full, grouped by sender.",
+          "items": {
+            "$ref": "#/definitions/Letter"
+          },
+          "type": "array"
+        },
+        "returned": {
+          "description": "The caller's own letters that went undelivered, returned to it: each names the recipient that did not get it, and `bell_failure` why its last bell failed when one did.",
+          "items": {
+            "$ref": "#/definitions/Letter"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "letters",
+        "returned",
+        "folded"
+      ],
+      "title": "Inbox",
+      "type": "object"
+    },
+    "queued": {
+      "properties": {
+        "intent": {
+          "type": "string"
+        },
+        "queued": {
+          "const": true
+        }
+      },
+      "required": [
+        "queued",
+        "intent"
+      ],
+      "type": "object"
+    }
+  },
+  "commands": [
+    {
+      "answers": [
+        "agent_show"
+      ],
+      "arguments": [],
+      "command": "agent show here",
+      "options": [
+        {
+          "name": "--json",
+          "required": false,
+          "requires": [],
+          "value": null
+        }
+      ],
+      "refusals": [
+        "agent_pane_required",
+        "caller_identity_conflict",
+        "participant_unavailable",
+        "participant_registering",
+        "participant_ended",
+        "participant_session_changed",
+        "ambiguous_participant"
+      ],
+      "repeats_at_most": null,
+      "rest": null
+    },
+    {
+      "answers": [
+        "agent_list"
+      ],
+      "arguments": [],
+      "command": "agent list",
+      "options": [
+        {
+          "name": "--live",
+          "required": false,
+          "requires": [],
+          "value": null
+        },
+        {
+          "name": "--machine",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--json",
+          "required": false,
+          "requires": [],
+          "value": null
+        }
+      ],
+      "refusals": [
+        "machine_unknown",
+        "machine_not_permitted",
+        "machine_unavailable"
+      ],
+      "repeats_at_most": null,
+      "rest": null
+    },
+    {
+      "answers": [
+        "agent"
+      ],
+      "arguments": [],
+      "command": "agent spawn",
+      "options": [
+        {
+          "name": "--parent",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--machine",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--beside",
+          "required": false,
+          "requires": [],
+          "value": null
+        },
+        {
+          "name": "--name",
+          "required": true,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "conflicts": [
+            "--plan-node"
+          ],
+          "name": "--intent",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "conflicts": [
+            "--intent"
+          ],
+          "name": "--plan-node",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "key"
+          }
+        },
+        {
+          "name": "--kind",
+          "required": true,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--repo",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--branch",
+          "required": false,
+          "requires": [
+            "--repo"
+          ],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--path",
+          "required": false,
+          "requires": [
+            "--branch"
+          ],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--profile",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--model",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--effort",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "conflicts": [
+            "--brief-file"
+          ],
+          "name": "--brief",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "conflicts": [
+            "--brief"
+          ],
+          "name": "--brief-file",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "--help",
+          "required": false,
+          "requires": [],
+          "value": null
+        },
+        {
+          "name": "--json",
+          "required": false,
+          "requires": [],
+          "value": null
+        }
+      ],
+      "refusals": [
+        "spawn_busy",
+        "workspace_closing",
+        "machine_unknown",
+        "machine_not_permitted",
+        "machine_unavailable",
+        "repository_unavailable",
+        "spawn_repo_required",
+        "spawn_project_loading",
+        "spawn_folder_unreadable",
+        "agent_not_installed",
+        "agent_hook_off",
+        "agent_not_set_up",
+        "agent_hook_untrusted",
+        "agent_hook_missing",
+        "agent_hook_unconfirmed",
+        "agent_hook_unchecked",
+        "intent_conflict",
+        "invalid_launch_choice",
+        "shell_starting",
+        "holder_cap",
+        "pane_busy",
+        "agent_not_started",
+        "worktree_unconfirmed",
+        "native_identity_unavailable",
+        "identity_waits_full",
+        "session_too_long",
+        "sender_not_registered",
+        "codex_capability_unknown",
+        "invalid_brief",
+        "invalid_agent_name",
+        "brief_not_submitted",
+        "mission_brief_missing",
+        "mission_node_held",
+        "mission_gate_before_start",
+        "mission_machine_node_refused",
+        "mission_other_repository",
+        "mission_machine_unavailable",
+        "mission_projects_loading",
+        "mission_machine_no_repository",
+        "beside_other_checkout",
+        "beside_other_machine",
+        "beside_needs_agent_pane",
+        "beside_too_narrow",
+        "beside_unmeasured",
+        "beside_tab_busy",
+        "beside_with_parent",
+        "beside_pane_unavailable",
+        "plan_missing",
+        "plan_node_unknown",
+        "plan_node_finished",
+        "plan_delegate_needs_parent",
+        "plan_order_refused",
+        "plan_review_pending",
+        "plan_delegate_full",
+        "plan_delegate_not_permitted",
+        "plan_unavailable",
+        "plan_session_unknown",
+        "profile_gone",
+        "profiles_unsupported",
+        "profile_refused",
+        "profile_unanswered",
+        "profile_unconfirmed",
+        "launch_records_full"
+      ],
+      "repeats_at_most": null,
+      "rest": "the agent's own arguments"
+    },
+    {
+      "answers": [
+        "letter",
+        "queued"
+      ],
+      "arguments": [
+        {
+          "name": "target",
+          "value": {
+            "type": "key"
+          }
+        }
+      ],
+      "command": "request send",
+      "options": [
+        {
+          "name": "--intent",
+          "required": true,
+          "requires": [],
+          "value": {
+            "type": "key"
+          }
+        },
+        {
+          "name": "--body",
+          "required": true,
+          "requires": [],
+          "value": {
+            "type": "body"
+          }
+        },
+        {
+          "name": "--kind",
+          "required": false,
+          "requires": [],
+          "value": {
+            "type": "one_of",
+            "values": [
+              "request",
+              "block",
+              "report",
+              "progress"
+            ]
+          }
+        },
+        {
+          "conflicts": [
+            "--force"
+          ],
+          "name": "--now",
+          "required": false,
+          "requires": [],
+          "value": null
+        },
+        {
+          "conflicts": [
+            "--now"
+          ],
+          "name": "--force",
+          "required": false,
+          "requires": [],
+          "value": null
+        }
+      ],
+      "refusals": [
+        "composer_not_empty",
+        "composer_unconfirmed",
+        "force_target_asleep",
+        "machine_not_permitted",
+        "no_parent",
+        "outbox_full",
+        "outbox_unavailable",
+        "participant_registering",
+        "recipient_not_agent",
+        "sender_not_registered"
+      ],
+      "repeats_at_most": null,
+      "rest": null
+    },
+    {
+      "answers": [
+        "letter"
+      ],
+      "arguments": [
+        {
+          "name": "id",
+          "value": {
+            "type": "key"
+          }
+        }
+      ],
+      "command": "request reply",
+      "options": [
+        {
+          "name": "--intent",
+          "required": true,
+          "requires": [],
+          "value": {
+            "type": "key"
+          }
+        },
+        {
+          "name": "--body",
+          "required": true,
+          "requires": [],
+          "value": {
+            "type": "body"
+          }
+        }
+      ],
+      "repeats_at_most": null,
+      "rest": null
+    },
+    {
+      "answers": [
+        "inbox"
+      ],
+      "arguments": [],
+      "command": "inbox",
+      "options": [],
+      "repeats_at_most": null,
+      "rest": null
+    }
+  ],
+  "digest": "sha256:c7d1f6b4af82b31c72fbcc13937a48e7f3fbd476d94388abe368169031fb0f4f",
+  "envelopes": {
+    "agent": {
+      "answer": "value",
+      "code": "error.code",
+      "ok": "ok"
+    },
+    "request": {
+      "answer": "result",
+      "code": "reason",
+      "ok": "ok"
+    },
+    "inbox": {
+      "answer": "result",
+      "code": "reason",
+      "ok": "ok"
+    }
+  },
+  "format": 1
+}

@@ -57,7 +57,7 @@ test("version reports frozen build commit and dirty state from any later checkou
   const observed = version(runtime);
   assert.equal(observed.status, 0, observed.stderr);
   assert.deepEqual(JSON.parse(observed.stdout).build, frozen);
-  assert.equal(JSON.parse(observed.stdout).hide.required.format, 1);
+  assert.deepEqual(JSON.parse(observed.stdout).hide.required.formats, [1, 2]);
   assert.match(version(runtime, ["--version"]).stdout, new RegExp(builtCommit));
   const metadata = path.join(cli, "dist/build-info.json");
   fs.writeFileSync(metadata, '{"status":"available","commit":"invalid","dirty":false}');

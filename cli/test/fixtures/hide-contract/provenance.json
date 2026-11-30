@@ -1,0 +1,22 @@
+{
+  "hide-1.2.13.json": {
+    "repository": "with-hide/hide",
+    "sourceCommit": "b9e47bb8fa7d9cf80d54737c60238241cda0f1a5",
+    "sourcePath": "contracts/hide-cli.json",
+    "version": "1.2.13",
+    "sourceFileSha256": "6febe6cb511cd31bc3035820862f6b20fd1495ef1487764f29301a3a8df1a1b8",
+    "contractDigest": "sha256:c7d1f6b4af82b31c72fbcc13937a48e7f3fbd476d94388abe368169031fb0f4f",
+    "projectionSha256": "948e7072828ad441cf4b60daa464061d6de3f72fb0345e76200a8d64cdbcfd67"
+  },
+  "hide-1.3.0-candidate.json": {
+    "repository": "with-hide/hide",
+    "sourceBranch": "m118/shape",
+    "sourceCommit": "e8ce69a1ffbe349053774b763c60c4eddcc59a77",
+    "sourcePath": "contracts/hide-cli.json",
+    "version": "the candidate of Hide 1.3.0 (contract format 2), before its release",
+    "sourceFileSha256": "e492dae19c0f0d3477222579e5b582e6d07bec079c3f4bb2f8fdd11ce5e3636b",
+    "contractDigest": "sha256:b8cf257491db96898580c8dc597888d571ce746b4d6699235151397b0271f2ab",
+    "projectionSha256": "b83df4f4fd4228d63c9d09883fdbe860df2402d4d1254c5b2d757b742bda48f6"
+  },
+  "projectionNotes": "Made by cli/scripts/project-hide-contract.mjs: the consumed commands, envelopes and answer schemas are copied from the contract file; unrelated surface is omitted and its digest is retained."
+}
