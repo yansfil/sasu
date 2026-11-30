@@ -78,9 +78,10 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   };
   const claim = async (id, body) => {
     assert.ok(inboxIds(await inbox(observer)).includes(id));
-    let shown;
-    const bell = await waitFor(async () => (shown = value(await fixture.hide(observer, ["request", "show", id]))).bell_line, `the doorbell for ${id}`, 90_000)
-      .catch((error) => { throw new Error(`${error.message}: ${JSON.stringify(shown)}${fixture.diagnose()}`); });
+    // At rest one bell names every waiting letter; it is typed for one of them.
+    let waiting;
+    const bell = await waitFor(async () => (waiting = await inbox(observer)).letters.find((letter) => letter.bell_line)?.bell_line, `the doorbell for ${id}`, 90_000)
+      .catch((error) => { throw new Error(`${error.message}: ${JSON.stringify(waiting)}${fixture.diagnose()}`); });
     assert.ok((await hook("UserPromptSubmit", { prompt: bell, cwd: fixture.root })).includes(body));
     assert.equal((await fixture.finishTurn(observer, bell)).status, 0);
     await hook("Stop", { stop_hook_active: false });
