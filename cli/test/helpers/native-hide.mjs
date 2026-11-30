@@ -11,7 +11,7 @@ import { requireRealHide } from "./hide-binary.mjs";
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const commandRunner = fileURLToPath(new URL("./native-agent-command.cjs", import.meta.url));
-async function waitFor(predicate, label, timeout = 10_000) {
+export async function waitFor(predicate, label, timeout = 10_000) {
   const deadline = Date.now() + timeout; let observed;
   while (Date.now() < deadline) { observed = await predicate(); if (observed) return observed; await delay(50); }
   throw new Error(`native fixture timed out: ${label}`);
@@ -151,7 +151,11 @@ int main(int argc,char **argv) {
     if(access(request,F_OK)==0) { char *command[]={(char*)node,(char*)runner,request,NULL}; run_child(command,70000); unlink(request); composer(); }
     fd_set input; FD_ZERO(&input); FD_SET(0,&input); struct timeval timeout={0,50000};
     int ready=select(1,&input,NULL,NULL,&timeout); if(ready<0 && errno!=EINTR) return 1;
-    if(ready>0) { char bytes[16384]; ssize_t n=read(0,bytes,sizeof bytes); if(n<=0) break; if(write(log,bytes,(size_t)n)!=n) return 1; }
+    if(ready>0) {
+      char bytes[16384]; ssize_t n=read(0,bytes,sizeof bytes); if(n<=0) break; if(write(log,bytes,(size_t)n)!=n) return 1;
+      /* A submitted line, such as Hide's doorbell, leaves an empty composer, as Hide's own stand-in draws it. */
+      if(memchr(bytes,'\\r',(size_t)n) || memchr(bytes,'\\n',(size_t)n)) composer();
+    }
   }
   close(log); return 0;
 }

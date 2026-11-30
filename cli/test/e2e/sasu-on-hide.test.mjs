@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { PRD_PATH, STATE_PATH } from "../helpers/implement-fixture.mjs";
-import { nativeHideFixture, paneFile } from "../helpers/native-hide.mjs";
+import { nativeHideFixture, paneFile, waitFor } from "../helpers/native-hide.mjs";
 
 // Contract format 2: every answer is {"ok":true,"value":…} or {"ok":false,"error":{"code","message"}}.
 const success = (run) => { assert.equal(run.status, 0, run.text); assert.equal(run.json?.ok, true, run.text); return run.json; };
@@ -68,14 +68,21 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   value(await fixture.hide(observer, ["request", "reply", block.id, "--intent", "native-answer", "--body", "Use the sealed behavior"]));
   assert.equal(value(await fixture.hide(child.pane, ["request", "show", block.id])).waiting_answer, false);
 
-  // A Claude Code agent takes its letters through its prompt hook: Hide's hook pulls the pending
-  // bundle at the submitted prompt and confirms it once printed, as the Observer's own hook does.
+  // A Claude Code agent takes its letters when Hide's doorbell types a line into its input and the
+  // agent submits it: its prompt hook, given that line, takes the bundle and confirms it once printed,
+  // and its Stop hook ends the turn. Hide's own delivery test drives the hooks the same way.
+  const hook = async (event, payload) => {
+    const run = await fixture.command(observer, fixture.candidate.hooks, ["hook", "--runtime", "claude-code", "--event", event],
+      { input: JSON.stringify({ session_id: fixture.session(observer), hook_event_name: event, ...payload }) });
+    assert.equal(run.status, 0, run.text); return run.stdout;
+  };
   const claim = async (id, body) => {
     assert.ok(inboxIds(await inbox(observer)).includes(id));
-    const prompt = { session_id: fixture.session(observer), hook_event_name: "UserPromptSubmit", prompt: "Read the new letters", cwd: fixture.root };
-    const hook = await fixture.command(observer, fixture.candidate.hooks, ["hook", "--runtime", "claude-code", "--event", "UserPromptSubmit"], { input: JSON.stringify(prompt) });
-    assert.equal(hook.status, 0, hook.text);
-    assert.ok(hook.stdout.includes(body), hook.text);
+    let shown;
+    const bell = await waitFor(async () => (shown = value(await fixture.hide(observer, ["request", "show", id]))).bell_line, `the doorbell for ${id}`, 90_000)
+      .catch((error) => { throw new Error(`${error.message}: ${JSON.stringify(shown)}${fixture.diagnose()}`); });
+    assert.ok((await hook("UserPromptSubmit", { prompt: bell, cwd: fixture.root })).includes(body));
+    await hook("Stop", { stop_hook_active: false });
     assert.equal(inboxIds(await inbox(observer)).includes(id), false, "the prompt hook took the letter");
   };
   const advice = success(await fixture.sasu(observer, ["implement", "escalate", "--intent", "diagnose", "--reason", "Inspect the failed product flow"])).detail;
