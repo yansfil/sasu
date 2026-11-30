@@ -239,7 +239,22 @@ int main(int argc,char **argv) {
     assert.equal(shown.json?.value?.session, session, shown.text);
     return pane;
   };
-  return { root, home, runRoot, candidate, cleanup, startObserver, command, diagnose,
+  // A command typed into the project's plain shell pane, the one Hide opened with the project, which runs no agent.
+  const inShell = async (argv) => {
+    const panes = [];
+    const walk = (node) => { if (!node) return; if (node.type === "pane") panes.push(node.pane_id); else { walk(node.first); walk(node.second); } };
+    for (const layout of control.rest()?.pane_layouts ?? []) walk(layout.root);
+    const pane = panes.find((id) => !sessions().has(id));
+    assert.ok(pane, `a plain shell pane among ${JSON.stringify(panes)}`);
+    const id = crypto.randomUUID(), out = path.join(commands, `${id}.out`), err = path.join(commands, `${id}.err`), status = path.join(commands, `${id}.status`);
+    const quote = (word) => `'${String(word).replaceAll("'", "'\\''")}'`;
+    const line = `cd ${quote(root)} && ${argv.map(quote).join(" ")} > ${quote(out)} 2> ${quote(err)}; echo $? > ${quote(`${status}.pending`)} && mv ${quote(`${status}.pending`)} ${quote(status)}\r`;
+    control.send("key", { pane_id: pane, bytes_base64: Buffer.from(line, "utf8").toString("base64") });
+    await waitFor(() => fs.existsSync(status), `shell pane ${pane} ran ${argv.slice(0, 3).join(" ")}`, 30_000);
+    const stdout = fs.readFileSync(out, "utf8"), stderr = fs.readFileSync(err, "utf8");
+    return { pane, status: Number(fs.readFileSync(status, "utf8").trim()), stdout, stderr, text: stdout + stderr };
+  };
+  return { root, home, runRoot, candidate, cleanup, startObserver, command, diagnose, inShell,
     /** The native session the provider in `pane` reported to Hide. */
     session: (pane) => sessions().get(pane),
     /** The agent in `pane` answered `prompt` and ended its turn, as its session file records it. */

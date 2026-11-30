@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
-import { PRD_PATH, STATE_PATH } from "../helpers/implement-fixture.mjs";
+import { CLI, PRD_PATH, STATE_PATH } from "../helpers/implement-fixture.mjs";
 import { nativeHideFixture, paneFile, waitFor } from "../helpers/native-hide.mjs";
 
 // Contract format 2: every answer is {"ok":true,"value":…} or {"ok":false,"error":{"code","message"}}.
@@ -60,6 +60,15 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
     const refused = await fixture.sasu(child.pane, args);
     assert.notEqual(refused.status, 0, refused.text);
     assert.match(refused.text, /run child in Hide/);
+  }
+
+  // Only a run child is refused: a plain shell pane, which runs no agent Hide knows, and the lead,
+  // a live agent that is no run child, still run a specification gate (it fails on its own input).
+  const plainShell = await fixture.inShell([process.execPath, CLI, "gate", "gap-audit", "--slug", "fixture", "--qa-log", "missing.md"]);
+  const leadGate = await fixture.sasu(lead, ["gate", "gap-audit", "--slug", "fixture", "--qa-log", "missing.md"]);
+  for (const ran of [plainShell, leadGate]) {
+    assert.doesNotMatch(ran.text, /refused/, ran.text);
+    assert.match(ran.text, /qa-log not found/, ran.text);
   }
 
   // The letters are typed in the spelling sasu's prompts and skills teach (`hide request …`), which Hide keeps.
