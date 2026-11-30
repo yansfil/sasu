@@ -9,9 +9,7 @@ import { PRD_PATH, STATE_PATH } from "../helpers/implement-fixture.mjs";
 import { nativeHideFixture } from "../helpers/native-hide.mjs";
 
 const success = (run) => { assert.equal(run.status, 0, run.text); assert.equal(run.json?.ok, true, run.text); return run.json; };
-// Format 2 (Hide 1.3.0) answers under `value`; Hide 1.2.x answered the letter topics under `result`.
-const delivered = (run) => { const json = success(run); return "value" in json ? json.value : json.result; };
-const inboxIds = (run) => delivered(run).letters.map((letter) => letter.id);
+const delivered = (run) => success(run).result;
 const PACKET = "ROLE: Implementor.\nPIPELINE: implement\nSOURCE: approved native fixture\nRETURN CONTRACT: report the current status";
 
 test("native Hide owns lineage, retry convergence, watches and direct letters for the sealed run", async (t) => {
@@ -51,8 +49,8 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   }
 
   const block = delivered(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-block", "--kind", "block", "--body", "Which approved behavior applies?"]));
-  // The Observer reads its letters with `hide inbox`; answering a request is what claims it.
-  assert.ok(inboxIds(await fixture.hide(observer, ["inbox"])).includes(block.id));
+  const inbox = delivered(await fixture.hide(observer, ["inbox", "--hook", "--bell"]));
+  assert.ok(inbox.ids.includes(block.id));
   delivered(await fixture.hide(observer, ["request", "reply", block.id, "--intent", "native-answer", "--body", "Use the sealed behavior"]));
   assert.equal(delivered(await fixture.hide(child.pane, ["request", "show", block.id])).waiting_answer, false);
 
@@ -60,14 +58,15 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   const advisor = success(await fixture.hide(observer, advice.argv)).value;
   assert.equal(advisor.parent, parent.id); assert.ok(advisor.watch);
   const answer = delivered(await fixture.hide(advisor.pane, ["request", "send", parent.id, "--intent", "diagnosis-report", "--kind", "report", "--body", "Observed the boundary; retry the sealed suite"]));
-  assert.ok(inboxIds(await fixture.hide(observer, ["inbox"])).includes(answer.id));
-  delivered(await fixture.hide(observer, ["request", "ack", answer.id]));
+  assert.ok(delivered(await fixture.hide(observer, ["inbox", "--hook", "--bell"])).ids.includes(answer.id));
+  delivered(await fixture.hide(observer, ["inbox", "--confirm", answer.id]));
   assert.equal(success(await fixture.hide(observer, ["agent", "show", advisor.id])).value.watch, null);
 
   const report = delivered(await fixture.hide(child.pane, ["request", "send", parent.id, "--intent", "native-report", "--kind", "report", "--body", "Native flow checked"]));
-  assert.ok(inboxIds(await fixture.hide(observer, ["inbox"])).includes(report.id));
-  assert.ok(success(await fixture.hide(observer, ["agent", "show", child.id])).value.watch, "reading the inbox alone does not claim delivery");
   delivered(await fixture.hide(observer, ["request", "ack", report.id]));
+  assert.ok(success(await fixture.hide(observer, ["agent", "show", child.id])).value.watch, "ack alone does not claim delivery");
+  assert.ok(delivered(await fixture.hide(observer, ["inbox", "--hook", "--bell"])).ids.includes(report.id));
+  delivered(await fixture.hide(observer, ["inbox", "--confirm", report.id]));
   assert.equal(success(await fixture.hide(observer, ["agent", "show", child.id])).value.watch, null);
   assert.equal(state().escalations.length, 1);
   fs.writeFileSync(path.join(fixture.runRoot, "acceptance.json"), JSON.stringify({ schema: "sasu.native-hide.acceptance.v2", printOnlyDispatch: true, nativePrompt: true, sameIntentSameChild: true, nestedObserverLineage: true, childRolesRefused: true, directBlockReply: true, visibleAdvisor: true, confirmedReportEndsWatch: true }) + "\n");
