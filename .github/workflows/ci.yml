@@ -16,7 +16,9 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A cold build of a newly pinned Hide (Rust, plus the terminal parser's Zig
+    # build) takes most of this; a cached candidate leaves the old ~5 minutes.
+    timeout-minutes: 60
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -55,8 +57,20 @@ jobs:
           [[ "$ref" =~ ^[0-9a-f]{40}$ ]] || { echo "hide-source.json ref is not a full commit SHA: $ref" >&2; exit 1; }
           echo "repo=$repo" >> "$GITHUB_OUTPUT"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "SASU_TEST_HIDE=$RUNNER_TEMP/hide-candidate/hide" >> "$GITHUB_ENV"
+
+      # The candidate is a function of the pinned commit and the build script,
+      # so it is built once per pin on this runner image and restored after;
+      # the e2e helper refuses a candidate whose recorded pin differs.
+      - name: Restore the built Hide candidate
+        id: hide-candidate
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/hide-candidate
+          key: hide-candidate-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.hide-pin.outputs.ref }}-${{ hashFiles('scripts/build-test-hide.mjs') }}
 
       - name: Check out the pinned Hide source
+        if: steps.hide-candidate.outputs.cache-hit != 'true'
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.hide-pin.outputs.repo }}
@@ -64,21 +78,54 @@ jobs:
           path: hide-src
           persist-credentials: false
 
+      # hide-vt's pinned Zig and parser inputs, and Zig's compiled output, at
+      # the fixed paths Hide's own vt cache uses (its docs/BUILD.md).
+      - name: Cache the terminal parser's build inputs
+        if: steps.hide-candidate.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ runner.temp }}/hide-build/vt
+            ${{ runner.temp }}/vt-zig-cache
+          key: hide-vt-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('hide-src/hide-vt/build-inputs.json', 'hide-src/hide-vt/build.rs') }}
+
       - name: Cache the pinned Rust candidate
+        if: steps.hide-candidate.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "hide-src -> target"
 
+      - name: Build the pinned Hide candidate
+        if: steps.hide-candidate.outputs.cache-hit != 'true'
+        env:
+          HIDE_BUILD_CACHE: ${{ runner.temp }}/hide-build
+          HIDE_VT_ZIG_CACHE: ${{ runner.temp }}/vt-zig-cache
+        run: |
+          candidate="$(node scripts/build-test-hide.mjs --src hide-src --out "$RUNNER_TEMP/hide-candidate")"
+          [ "$candidate" = "$SASU_TEST_HIDE" ] || { echo "candidate at $candidate, expected $SASU_TEST_HIDE" >&2; exit 1; }
+
+      # Saved at once, so a later failing step does not cost the next run a rebuild.
+      - name: Save the built Hide candidate
+        if: steps.hide-candidate.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/hide-candidate
+          key: ${{ steps.hide-candidate.outputs.cache-primary-key }}
+
       - name: Install the native fixture shell
         run: sudo apt-get install -y --no-install-recommends zsh
 
-      - name: Build the pinned Hide candidate
-        run: |
-          candidate="$(node scripts/build-test-hide.mjs --src hide-src --out "$RUNNER_TEMP/hide-candidate")"
-          echo "SASU_TEST_HIDE=$candidate" >> "$GITHUB_ENV"
-
       - name: Run CLI end-to-end tests
         run: npm --prefix cli run test:e2e
+
+      - name: Keep the native Hide run's logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-hide-runs
+          path: agents/runs/native-hide
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Check prompt TypeScript
         run: ./cli/node_modules/.bin/tsc -p cli/tsconfig.json --noEmit
