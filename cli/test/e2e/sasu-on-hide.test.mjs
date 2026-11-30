@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import test from "node:test";
 import { PRD_PATH, STATE_PATH } from "../helpers/implement-fixture.mjs";
-import { nativeHideFixture } from "../helpers/native-hide.mjs";
+import { nativeHideFixture, paneFile } from "../helpers/native-hide.mjs";
 
 // Contract format 2: every answer is {"ok":true,"value":…} or {"ok":false,"error":{"code","message"}}.
 const success = (run) => { assert.equal(run.status, 0, run.text); assert.equal(run.json?.ok, true, run.text); return run.json; };
@@ -43,7 +43,7 @@ test("native Hide owns lineage, retry convergence, watches and direct letters fo
   assert.equal(child.parent, parent.id);
   assert.equal(child.watch.parent.pane_id, observer);
   assert.equal(child.watch.target.pane_id, child.pane);
-  const nativeArgs = fs.readFileSync(path.join(fixture.runRoot, "commands", `${child.pane}.argv`), "utf8").split("\0").filter(Boolean);
+  const nativeArgs = fs.readFileSync(path.join(fixture.runRoot, "commands", `${paneFile(child.pane)}.argv`), "utf8").split("\0").filter(Boolean);
   assert.ok(nativeArgs.includes(prepared.prompt), "first prompt is one native argument");
   assert.equal(nativeArgs[nativeArgs.indexOf("--effort") + 1], "high");
   assert.match(fs.readFileSync(prepared.promptPath, "utf8"), /hide request send/);

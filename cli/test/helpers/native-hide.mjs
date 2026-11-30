@@ -23,6 +23,8 @@ async function endChild(child, label) {
   try { await waitFor(() => childExited(child), `${label} SIGTERM exit`, 5000); }
   catch { child.kill("SIGKILL"); await waitFor(() => childExited(child), `${label} SIGKILL exit`, 5000); }
 }
+/** The name a pane's files carry: its id with `:` as `-`, as the provider writes them. */
+export const paneFile = (pane) => pane.replaceAll(":", "-");
 function running(pid) {
   try { process.kill(pid, 0); return true; }
   catch (error) { if (error.code === "ESRCH") return false; throw error; }
@@ -127,19 +129,22 @@ int main(int argc,char **argv) {
   if(argc>1 && !strcmp(argv[1],"auth")) { puts("{\\"loggedIn\\":true}"); return 0; }
   for(int i=1;i<argc;i++) if(!strcmp(argv[i],"--json-schema") || !strcmp(argv[i],"-p") || !strcmp(argv[i],"--print")) return 1;
   signal(SIGTERM,stop_runner); signal(SIGHUP,stop_runner); signal(SIGINT,stop_runner);
-  const char *pane=getenv("HIDE_PANE_ID"); if(!pane || !*pane) return 1;
-  char args_path[4096]; snprintf(args_path,sizeof args_path,"%s/%s.argv",directory,pane);
+  const char *pane=getenv("HIDE_PANE_ID"); if(!pane || !*pane || strlen(pane)>200) return 1;
+  /* A pane id such as h1:p2 names its files as h1-p2, a name every file system and artifact store keeps. */
+  char stem[256]; snprintf(stem,sizeof stem,"%s",pane); for(char *c=stem;*c;c++) if(*c==':') *c='-';
+  char args_path[4096]; snprintf(args_path,sizeof args_path,"%s/%s.argv",directory,stem);
   int args_log=open(args_path,O_WRONLY|O_CREAT|O_TRUNC,0600); if(args_log<0) return 1;
   for(int i=1;i<argc;i++) if(write(args_log,argv[i],strlen(argv[i])+1)!=(ssize_t)(strlen(argv[i])+1)) return 1;
   close(args_log);
   char session[80]; snprintf(session,sizeof session,"fixture-%d",getpid()); setenv("CLAUDE_SESSION_ID",session,1);
-  char report_log[4096]; snprintf(report_log,sizeof report_log,"%s/%s.session-report",directory,pane);
+  char report_log[4096]; snprintf(report_log,sizeof report_log,"%s/%s.session-report",directory,stem);
   char *report[]={(char*)node,(char*)runner,"--session-start",(char*)hooks,session,report_log,NULL};
   if(run_child(report,20000)) return 1;
-  char session_path[4096]; snprintf(session_path,sizeof session_path,"%s/%s.session",directory,pane);
-  if(publish(session_path,session,strlen(session))) return 1;
+  char session_path[4096], identity[512]; snprintf(session_path,sizeof session_path,"%s/%s.session",directory,stem);
+  snprintf(identity,sizeof identity,"%s\\n%s",pane,session);
+  if(publish(session_path,identity,strlen(identity))) return 1;
   struct termios raw; if(tcgetattr(0,&raw)) return 1; raw.c_lflag &= ~(ICANON|ECHO|IEXTEN); raw.c_cc[VMIN]=1; raw.c_cc[VTIME]=0; if(tcsetattr(0,TCSANOW,&raw)) return 1;
-  char request[4096], log_path[4096]; snprintf(request,sizeof request,"%s/%s.json",directory,pane); snprintf(log_path,sizeof log_path,"%s/%s.pty",directory,pane);
+  char request[4096], log_path[4096]; snprintf(request,sizeof request,"%s/%s.json",directory,stem); snprintf(log_path,sizeof log_path,"%s/%s.pty",directory,stem);
   int log=open(log_path,O_WRONLY|O_CREAT|O_APPEND,0600); if(log<0) return 1;
   printf("\\r\\nClaude Code fixture\\r\\nclaude fixture ready\\r\\n"); composer();
   while(!stopping) {
@@ -152,8 +157,9 @@ int main(int argc,char **argv) {
 }
 `);
   let daemon = null, control = null;
+  // Each provider's pane and native session, as it published them once Hide took its SessionStart.
   const sessions = () => new Map(fs.readdirSync(commands).filter((name) => name.endsWith(".session"))
-    .map((name) => [name.slice(0, -".session".length), fs.readFileSync(path.join(commands, name), "utf8")]));
+    .map((name) => fs.readFileSync(path.join(commands, name), "utf8").split("\n")));
   // The holders and pane programs the private daemon's node recorded, by pid.
   const recorded = () => {
     const folder = path.join(state, "holders/records");
@@ -204,7 +210,7 @@ int main(int argc,char **argv) {
 
   const command = async (pane, binary, argv, options = {}) => {
     assert.match(sessions().get(pane) ?? "", /^fixture-\d+$/, "only this private fixture's native provider may run commands");
-    const id = crypto.randomUUID(), request = path.join(commands, `${pane}.json`), response = path.join(commands, `${id}.response.json`);
+    const id = crypto.randomUUID(), request = path.join(commands, `${paneFile(pane)}.json`), response = path.join(commands, `${id}.response.json`);
     assert.equal(fs.existsSync(request), false, "one command at a time per real pane");
     fs.writeFileSync(`${request}.pending`, JSON.stringify({ binary, argv, cwd: root, response, ...options })); fs.renameSync(`${request}.pending`, request);
     await waitFor(() => fs.existsSync(response), `native ${argv.slice(0, 2).join(" ")} response`, 75_000);
@@ -221,11 +227,12 @@ int main(int argc,char **argv) {
       .catch((error) => { throw new Error(`${error.message}${diagnose()}`); });
     control.send("terminal_viewport", { pane_id: pane, cols: 120, rows: 40, new_view: true });
     control.send("terminal_resize", { pane_id: pane, cols: 120, rows: 40 });
-    let shown;
-    await waitFor(async () => {
-      shown = await command(pane, candidate.hide, ["agent", "show", "here", "--json"]);
-      return shown.json?.ok === true && shown.json.value.session === session;
-    }, `${name} registered on its native session`, 30_000).catch((error) => { throw new Error(`${error.message}: ${shown?.text}${diagnose()}`); });
+    // A pane agent the operator started registers itself once, as the old fixture's did.
+    const registered = await command(pane, candidate.hide, ["agent", "register", "--host-scope", path.join(state, "engine"),
+      "--session", session, "--instance", pane, "--name", name, "--pane", pane, "--project", root, "--json"]);
+    assert.equal(registered.json?.ok, true, `${registered.text}${diagnose()}`);
+    const shown = await command(pane, candidate.hide, ["agent", "show", "here", "--json"]);
+    assert.equal(shown.json?.value?.session, session, shown.text);
     return pane;
   };
   return { root, home, runRoot, candidate, cleanup, startObserver, command, diagnose,
